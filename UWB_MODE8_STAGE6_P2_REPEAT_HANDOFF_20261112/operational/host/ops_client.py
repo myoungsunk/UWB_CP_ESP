@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import sys
 import tempfile
 
 from ops_archive import MAX_FILE_BYTES, parse, ArchiveError
@@ -19,18 +20,42 @@ from ops_archive import MAX_FILE_BYTES, parse, ArchiveError
 class TransportError(RuntimeError):
     pass
 
+class RetryableTransportError(TransportError):
+    """The TCP connection stopped before a complete reply arrived."""
+
+
 class OperationalClient:
     def __init__(self,host:str,key:bytes,port:int=29310,timeout:float=10,
-                 approval_key:bytes|None=None):
+                 approval_key:bytes|None=None, *, archive_mss:int|None=None):
         if len(key)!=32: raise ValueError("AUTH key requires exactly 32 bytes")
         if approval_key is not None and (len(approval_key)!=32 or approval_key==key):
             raise ValueError("separate 32-byte custody key required")
         self.address=(host,port);self.key=key;self.timeout=timeout
         self.approval_key=approval_key;self.nonce=None
         self.sock=None;self.stream=None
+        self.archive_mss = archive_mss if sys.platform.startswith("linux") else None
+        self.socket_send_mss = None
+
+    def connect(self):
+        if self.archive_mss is None:
+            return socket.create_connection(self.address, self.timeout)
+        # The receive MSS must be set before the SYN. Anchors use IPv4.
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            sock.settimeout(self.timeout)
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_MAXSEG, self.archive_mss)
+            sock.connect(self.address)
+            self.socket_send_mss = sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_MAXSEG)
+            return sock
+        except BaseException:
+            sock.close()
+            raise
 
     def __enter__(self):
-        self.sock=socket.create_connection(self.address,self.timeout)
+        try:
+            self.sock = self.connect()
+        except OSError as exc:
+            raise RetryableTransportError(f"TCP connect: {exc}") from exc
         try:
             self.sock.settimeout(self.timeout)
             self.stream=self.sock.makefile("rb")
@@ -57,12 +82,20 @@ class OperationalClient:
     def send(self,command:str):
         if "\n" in command or "\r" in command or len(command)>180:
             raise ValueError("invalid command")
-        self.sock.sendall((command+"\n").encode("ascii"))
+        try:
+            self.sock.sendall((command+"\n").encode("ascii"))
+        except OSError as exc:
+            raise RetryableTransportError(f"TCP send: {exc}") from exc
 
     def readline(self):
-        result=self.stream.readline(4096)
-        if not result or len(result)>=4096 or not result.endswith(b"\n"):
-            raise TransportError("connection closed or response line incomplete or oversized")
+        try:
+            result=self.stream.readline(4096)
+        except OSError as exc:
+            raise RetryableTransportError(f"TCP response line: {exc}") from exc
+        if len(result)>=4096:
+            raise TransportError("response line oversized")
+        if not result.endswith(b"\n"):
+            raise RetryableTransportError("TCP closed before a complete response line")
         return result.rstrip(b"\r\n").decode("utf-8")
 
     def command(self,command:str):
@@ -109,11 +142,15 @@ class OperationalClient:
             before_send()
         return self.command(f"PURGE {session} {body_crc} {proof}")
 
-    def get_archive(self,path:Path,expect_session:int|None=None,ack:bool=False):
+    def get_archive(self,path:Path,expect_session:int|None=None,ack:bool=False,
+                    *, expected_stored=None, prior_partials=(), trace=None):
         # Saving an anchor file is not a paired RF verification. Do not let
         # the standalone GET shortcut authorize a remote deletion.
         if ack:
             raise TransportError("unpaired ACK forbidden: use verified ops_session")
+        if trace is None:
+            trace = {}
+        trace["phase"] = "data_header"
         self.send("GET")
         header=self.readline().split()
         if len(header)!=4 or header[0]!="DATA":
@@ -123,6 +160,9 @@ class OperationalClient:
             raise TransportError("unexpected session")
         if not 32<=size<=MAX_FILE_BYTES:
             raise TransportError("invalid archive length")
+        if expected_stored is not None and body_crc != expected_stored["file_crc"]:
+            raise TransportError("GET header CRC differs from stored archive identity")
+        trace.update(phase="data_body", expected_bytes=size, received_bytes=0)
         buffer=bytearray()
         # Retain interrupted evidence and use a fresh file on each retry.
         with tempfile.NamedTemporaryFile(mode="wb", dir=path.parent,
@@ -130,19 +170,34 @@ class OperationalClient:
                                          delete=False) as file:
             temp=Path(file.name)
             remaining=size
-            while remaining:
-                chunk=self.stream.read(min(4096,remaining))
-                if not chunk:raise TransportError("incomplete archive stream")
-                buffer.extend(chunk);file.write(chunk);remaining-=len(chunk)
-            file.flush();os.fsync(file.fileno())
+            try:
+                while remaining:
+                    try:
+                        chunk=self.stream.read1(min(4096,remaining))
+                    except OSError as exc:
+                        raise RetryableTransportError(f"TCP archive body: {exc}") from exc
+                    if not chunk:
+                        raise RetryableTransportError("TCP closed during archive body")
+                    buffer.extend(chunk);file.write(chunk);remaining-=len(chunk)
+                    trace["received_bytes"] = len(buffer)
+            finally:
+                file.flush();os.fsync(file.fileno())
+        trace["phase"] = "end_marker"
         if self.readline()!="END":
             raise TransportError("archive end marker missing")
+        trace["phase"] = "integrity"
         try:
             doc=parse(bytes(buffer))
         except ArchiveError as e:
             raise TransportError(f"invalid archive: {e}") from e
         if (doc["session"],doc["crc32"])!=(session,body_crc):
             raise TransportError("transfer identity/CRC mismatch")
+        if expected_stored is not None and (doc["boot"],doc["count"]) != (
+                expected_stored["file_boot"],expected_stored["file_count"]):
+            raise TransportError("archive boot/count differs from stored archive identity")
+        if any(not buffer.startswith(previous) for previous in prior_partials):
+            raise TransportError("archive bytes differ from a retained TCP partial")
+        trace["phase"] = "publish"
         try:
             # A hard link atomically publishes the synced bytes without
             # overwriting a concurrent or previously completed capture.
@@ -158,6 +213,7 @@ class OperationalClient:
                 os.fsync(directory)
             finally:
                 os.close(directory)
+        trace["phase"] = "complete"
         return doc
 
 def main():

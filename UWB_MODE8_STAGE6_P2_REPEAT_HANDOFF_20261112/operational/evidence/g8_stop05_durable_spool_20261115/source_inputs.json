@@ -1,0 +1,41 @@
+{
+  "question": "G8-STOP05-DURABLE-SPOOL-200MS",
+  "role": "IMPLEMENTER",
+  "source_head": "1d11511e5fdf891715e28c0cf398b8c61fd4d792",
+  "overlay": "Independent USB tag persistence, internal ext4 originals verified before ACKFILE",
+  "common_sha256": "a5cca7d8a8d5f20f4a89ea9b6509da0b8d7506626aac4a47fa1d27891ff5ebdb",
+  "implementer_sha256": "2380fb1fe7302870a6c2d825cc2e65a73e91138677e095b4e51db43ab9ea90da",
+  "profile_sha256": "635fce5c412b752aa43f92f89db4953b02c56125090d908135ea0c3159a213ec",
+  "deployed_python_sha256": {
+    "operational/host/ops_client.py": "2470471b3d52ce8dbfd6c61c8aaa93f896b96ee772e4a4c1f0288fda6863a9f8",
+    "operational/host/ops_session.py": "1f5ff2ca0612f7e53bb10aa4e2948343ffac122d3c0b558ea4c3e22b8f60e6a5",
+    "operational/host/ops_route.py": "32c0f03e966d2749b4fcb8cfa39d45bd89a6f2bf0d6c14ef5d1365968eece3b6",
+    "operational/host/ops_archive.py": "29fb350e23f1d3770810a2ae4a349c0705b8e7cabfbd14937c78f96eab8f1008",
+    "firmware/tag_p2_repeat/tools/run_pair.py": "507f1c3391d4a7d5dd8d1cc60d9255d072cad577dd50d79e9f86eb1b6c031c59"
+  },
+  "stage": 6,
+  "period_us": 200000,
+  "baud": 2000000,
+  "stationary": true,
+  "gate": "320 original transactions and ten ACKFILE_OK; zero saturation, omissions, and period misses; no manual recovery",
+  "archive_socket_timeout_s": 20,
+  "pi_wifi_power_save": "disabled by the stationary validation runner and restored afterward",
+  "tag_sha256": "d919fbf3064f0e6463a3290ff266665658b3f59eb6773998343cf453f963f8b2",
+  "tcp_attempt_schedule_s": [
+    0,
+    1,
+    3,
+    8,
+    15,
+    30
+  ],
+  "prior_stop05_receipt_sha256": "7048762751e13bb8cb379e043b421a0bb74a42f8dc3859b0e4cfc0343756bed3",
+  "replay_receipt_sha256": "f6f13c50d621d7725b84b2e754a78cc6a3dd34842adbbe86521071e40a6e3d5d",
+  "frozen_baseline_python_sha256": {
+    "operational/host/ops_client.py": "2470471b3d52ce8dbfd6c61c8aaa93f896b96ee772e4a4c1f0288fda6863a9f8",
+    "operational/host/ops_session.py": "418e6c6b33ceb1f44ec91ea668e56370b495d365440688803ace108f071204cc",
+    "operational/host/ops_route.py": "e6f0377138b633d9cda1c45202052a11c366129481fc644ab46033e6db09d02b",
+    "operational/host/ops_archive.py": "29fb350e23f1d3770810a2ae4a349c0705b8e7cabfbd14937c78f96eab8f1008",
+    "firmware/tag_p2_repeat/tools/run_pair.py": "507f1c3391d4a7d5dd8d1cc60d9255d072cad577dd50d79e9f86eb1b6c031c59"
+  }
+}

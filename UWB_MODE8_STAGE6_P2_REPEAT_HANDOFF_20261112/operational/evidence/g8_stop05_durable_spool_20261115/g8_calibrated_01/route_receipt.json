@@ -1,0 +1,134 @@
+{
+  "journal_hmac_sha256": "3a76f1bc815f45edaf1d10a88d1689a303f2fa6b70067e6dfee5005057a95418",
+  "plan_sha256": "b5c43dce4a35cf7266c56254a222cb39beefe56bb11414b66050a3d053277e57",
+  "points": [
+    {
+      "anchor_boot": 3222889075,
+      "anchor_sha256": "31ab4a3a34afbe0a4390a99fcc08b6f989d6b448e5e8329906afff2393875ca2",
+      "archive_crc": 3195182246,
+      "count": 32,
+      "point_id": "STOP01",
+      "receipt_sha256": "b6f492de570164d7a6c25f7a0398b88f738076a54eb34432bdcce2c3cd76bb0f",
+      "session": 1250477138,
+      "state": "PURGED",
+      "tag_boot": 3804086854,
+      "tag_sha256": "8d1263edac224b222086cc3d9114bee7b47f9d7314688cbf81ff0141a1635da6"
+    },
+    {
+      "anchor_boot": 3222889075,
+      "anchor_sha256": "08f56ab7ccbf8084add3001577690cc6f1c3d85fb899d8604a1fe0af7afe964b",
+      "archive_crc": 3195182246,
+      "count": 32,
+      "point_id": "STOP02",
+      "receipt_sha256": "7e398d7c67961a52af0708a3d2e31b14fe4af3ee8d3488c151ac9fab43866e2b",
+      "session": 3906031233,
+      "state": "PURGED",
+      "tag_boot": 1363487674,
+      "tag_sha256": "88d111bb1f5cb334da83a0f5082e58081cb1494cfc81711116b5ce26433b6922"
+    },
+    {
+      "anchor_boot": 3222889075,
+      "anchor_sha256": "e14e5157b7bba88d3c966a1e9e95474d0cde834d3bca114e8185c562e37cb0cd",
+      "archive_crc": 3195182246,
+      "count": 32,
+      "point_id": "STOP03",
+      "receipt_sha256": "64a083a8a57b0e2ce01894e695215499c66257b2bd3c4ad6106600f901fe030e",
+      "session": 236572912,
+      "state": "PURGED",
+      "tag_boot": 1017686104,
+      "tag_sha256": "4d8a9d93da760f9e1a3f840b25b0a48b08b2098181d63bebe06fbce2b15aae26"
+    },
+    {
+      "anchor_boot": 3222889075,
+      "anchor_sha256": "80032e344c484ec5dbdae646f3bdaf21e8cecef44b23731636dc1612585c872e",
+      "archive_crc": 3195182246,
+      "count": 32,
+      "point_id": "STOP04",
+      "receipt_sha256": "234766f3603885038f9e098c6c262445865325e8afb7e5bff60468ead6ecad48",
+      "session": 2892127015,
+      "state": "PURGED",
+      "tag_boot": 1099434620,
+      "tag_sha256": "a7e824011b878766d9006898154c142f23aef9406fe6ecc6514c234b2cc60425"
+    },
+    {
+      "anchor_boot": 3222889075,
+      "anchor_sha256": "108cc5be083cc209cf85af22588daf598c65634beb112a1fd92c78f2b8e001d8",
+      "archive_crc": 3195182246,
+      "count": 32,
+      "point_id": "STOP05",
+      "receipt_sha256": "c8b06624ae8b16ad020398ecd1d670cc0280852a66480c0ae5af03fa03800290",
+      "session": 3282754966,
+      "state": "PURGED",
+      "tag_boot": 1002721010,
+      "tag_sha256": "48cbd48ca5f87afbbdc1341188d0384c40c604ac6d285ec7cfca0fbff13dbda5"
+    },
+    {
+      "anchor_boot": 3222889075,
+      "anchor_sha256": "b8be3c865552d6e418fc3be4fa1a823ebd43813ad1ac002ec21b055495d41f70",
+      "archive_crc": 3195182246,
+      "count": 32,
+      "point_id": "STOP06",
+      "receipt_sha256": "53cea5494197684a3832514c925e4efdea5a8b8063edc88cd0be3d20eb702870",
+      "session": 1643341765,
+      "state": "PURGED",
+      "tag_boot": 3134342340,
+      "tag_sha256": "f2a7e3c97eadbd50bb976c56fe23a4d9ad280196c8149810aafb4943169b3794"
+    },
+    {
+      "anchor_boot": 3222889075,
+      "anchor_sha256": "9e2ad39305ae149b949704ce1267dd7952a02e025f8dbe1a60f348470b86ff73",
+      "archive_crc": 3195182246,
+      "count": 32,
+      "point_id": "STOP07",
+      "receipt_sha256": "9d76b6980ba232b70c012ce96a9ce8361271e4d70dadd95d9a07d2f2c1f0979f",
+      "session": 2268851764,
+      "state": "PURGED",
+      "tag_boot": 2050525286,
+      "tag_sha256": "c510490073ff013c1da49c48eba6fbf47d76c52a70e83ce389e70df113e615e5"
+    },
+    {
+      "anchor_boot": 3222889075,
+      "anchor_sha256": "ff76591598c54c67a2ffc49af796037ea353841b3489cdeab469f4c624113d86",
+      "archive_crc": 3195182246,
+      "count": 32,
+      "point_id": "STOP08",
+      "receipt_sha256": "9d128cb8d0abf87d2a173696399c518cb1d824ea3680c11b2f0e8edda824e42d",
+      "session": 621047915,
+      "state": "PURGED",
+      "tag_boot": 3191958649,
+      "tag_sha256": "e72f20ad8478f209b2af69965a20ed499fb3c408677ff14e59d58cbec9565035"
+    },
+    {
+      "anchor_boot": 3222889075,
+      "anchor_sha256": "32f1670c266533119e31b904930b610a127f2fb27465593ccca808df04d87429",
+      "archive_crc": 3195182246,
+      "count": 32,
+      "point_id": "STOP09",
+      "receipt_sha256": "61476aee6a1321edb695fb11e8d96a3f7f1ac8be268f20995b3ed5c4ed330d11",
+      "session": 1531771610,
+      "state": "PURGED",
+      "tag_boot": 2779032134,
+      "tag_sha256": "2efff24d3f4ab24fa3074bcf6f96290c8a0fbfa244c8cc9d727dcec86486416e"
+    },
+    {
+      "anchor_boot": 3222889075,
+      "anchor_sha256": "028da6b849467b6794d0a22b0181d41baa86290c3058f15d5012bdba4f3a498b",
+      "archive_crc": 3195182246,
+      "count": 32,
+      "point_id": "STOP10",
+      "receipt_sha256": "6a0de663665c911272010aeecc316556c77389d9d053576976f6678b67c9abd4",
+      "session": 4204100873,
+      "state": "PURGED",
+      "tag_boot": 1508881827,
+      "tag_sha256": "7ca96dfe2fe74af1839b680dae07b5a3b24e20989fed2ad53210bdecbd76c9d2"
+    }
+  ],
+  "route_id": 3569335779,
+  "schema": "mode8.route.v1",
+  "status": "COMPLETED",
+  "tag_durable_spool": {
+    "device": 2049,
+    "inode": 680,
+    "root": "/mnt/experiment/g8_stop05_durable_spool_20261115"
+  }
+}

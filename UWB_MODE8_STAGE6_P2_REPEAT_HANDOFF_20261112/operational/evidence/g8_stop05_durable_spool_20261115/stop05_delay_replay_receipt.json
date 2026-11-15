@@ -1,0 +1,597 @@
+{
+  "pass": true,
+  "session": 2449506072,
+  "period_us": 200000,
+  "capacity": 9,
+  "historical_delay_s": {
+    "12": 3.542713336,
+    "14": 0.716714521,
+    "19": 0.445721157
+  },
+  "concurrent_ext4_delay_s": {
+    "12": 3.5602875909999057,
+    "14": 0.7284199020004962,
+    "19": 0.45710099100051593
+  },
+  "historical_receipt_sha256": "7048762751e13bb8cb379e043b421a0bb74a42f8dc3859b0e4cfc0343756bed3",
+  "reread_fixture_sha256": "8e587d507ea07583e36e137931b1ec261ca31c3d092831cbe447876ed86322eb",
+  "spool": {
+    "root": "/mnt/experiment/g8_stop05_durable_spool_20261115",
+    "device": 2049,
+    "inode": 680
+  },
+  "baseline": {
+    "records": 22,
+    "poll_drops": [
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+    ],
+    "peak_slots": 9,
+    "injected_s": {
+      "12": 3.542713336,
+      "14": 0.716714521,
+      "19": 0.445721157
+    },
+    "raw_sha256": "200760637f2d2861524dd3a5579f69eaf24b3036396e0bccc595794078df1bd4",
+    "storage_io": {
+      "rfb8_write": {
+        "count": 22,
+        "total_us": 45185.87399999999,
+        "max_us": 31052.14
+      },
+      "uart_write": {
+        "count": 22,
+        "total_us": 41684.816999999995,
+        "max_us": 31245.107
+      },
+      "jsonl_write": {
+        "count": 22,
+        "total_us": 6505.621999999999,
+        "max_us": 741.831
+      },
+      "rfb8_flush": {
+        "count": 9,
+        "total_us": 34.483,
+        "max_us": 4.889
+      },
+      "rfb8_fsync": {
+        "count": 9,
+        "total_us": 4817352.033,
+        "max_us": 3552623.308
+      },
+      "ack_send": {
+        "count": 22,
+        "total_us": 806.1290000000002,
+        "max_us": 139.132
+      },
+      "record_to_ack": {
+        "count": 22,
+        "total_us": 35625055.46199999,
+        "max_us": 4111392.825
+      },
+      "ack_retry": {
+        "count": 33,
+        "total_us": 1077.9299999999998,
+        "max_us": 63.446
+      },
+      "final_flush": {
+        "count": 3,
+        "total_us": 437.71299999999997,
+        "max_us": 429.417
+      },
+      "final_fsync": {
+        "count": 3,
+        "total_us": 28398.625999999997,
+        "max_us": 14838.114
+      }
+    },
+    "durable_ack_timeline": [
+      {
+        "txn": 0,
+        "sequence": 0,
+        "handoff_ns": 4592508915797,
+        "fsync_start_ns": 4592729325717,
+        "fsync_end_ns": 4592741640209,
+        "ack_write_end_ns": 4592741872955
+      },
+      {
+        "txn": 1,
+        "sequence": 1,
+        "handoff_ns": 4592709157607,
+        "fsync_start_ns": 4592729325717,
+        "fsync_end_ns": 4592741640209,
+        "ack_write_end_ns": 4592742000143
+      },
+      {
+        "txn": 2,
+        "sequence": 2,
+        "handoff_ns": 4592908817880,
+        "fsync_start_ns": 4593129148328,
+        "fsync_end_ns": 4593143228693,
+        "ack_write_end_ns": 4593143354844
+      },
+      {
+        "txn": 3,
+        "sequence": 3,
+        "handoff_ns": 4593108656249,
+        "fsync_start_ns": 4593129148328,
+        "fsync_end_ns": 4593143228693,
+        "ack_write_end_ns": 4593143473087
+      },
+      {
+        "txn": 4,
+        "sequence": 4,
+        "handoff_ns": 4593308774383,
+        "fsync_start_ns": 4593529093498,
+        "fsync_end_ns": 4593541225283,
+        "ack_write_end_ns": 4593541367693
+      },
+      {
+        "txn": 5,
+        "sequence": 5,
+        "handoff_ns": 4593508531565,
+        "fsync_start_ns": 4593529093498,
+        "fsync_end_ns": 4593541225283,
+        "ack_write_end_ns": 4593541498881
+      },
+      {
+        "txn": 6,
+        "sequence": 6,
+        "handoff_ns": 4593708643782,
+        "fsync_start_ns": 4593928955713,
+        "fsync_end_ns": 4593940194533,
+        "ack_write_end_ns": 4593940325795
+      },
+      {
+        "txn": 7,
+        "sequence": 7,
+        "handoff_ns": 4593908721400,
+        "fsync_start_ns": 4593928955713,
+        "fsync_end_ns": 4593940194533,
+        "ack_write_end_ns": 4593940508243
+      },
+      {
+        "txn": 8,
+        "sequence": 8,
+        "handoff_ns": 4594112222870,
+        "fsync_start_ns": 4594332579857,
+        "fsync_end_ns": 4594344436875,
+        "ack_write_end_ns": 4594344546378
+      },
+      {
+        "txn": 9,
+        "sequence": 9,
+        "handoff_ns": 4594308202009,
+        "fsync_start_ns": 4594332579857,
+        "fsync_end_ns": 4594344436875,
+        "ack_write_end_ns": 4594344641195
+      },
+      {
+        "txn": 10,
+        "sequence": 10,
+        "handoff_ns": 4594508498631,
+        "fsync_start_ns": 4594728843384,
+        "fsync_end_ns": 4594740867461,
+        "ack_write_end_ns": 4594740973223
+      },
+      {
+        "txn": 11,
+        "sequence": 11,
+        "handoff_ns": 4594708737835,
+        "fsync_start_ns": 4594728843384,
+        "fsync_end_ns": 4594740867461,
+        "ack_write_end_ns": 4594741062539
+      },
+      {
+        "txn": 12,
+        "sequence": 12,
+        "handoff_ns": 4594909193537,
+        "fsync_start_ns": 4595129502042,
+        "fsync_end_ns": 4598682216222,
+        "ack_write_end_ns": 4598682382559
+      },
+      {
+        "txn": 13,
+        "sequence": 13,
+        "handoff_ns": 4595108751942,
+        "fsync_start_ns": 4595129502042,
+        "fsync_end_ns": 4598682216222,
+        "ack_write_end_ns": 4598682544822
+      },
+      {
+        "txn": 14,
+        "sequence": 14,
+        "handoff_ns": 4595308981972,
+        "fsync_start_ns": 4598687949401,
+        "fsync_end_ns": 4599420207089,
+        "ack_write_end_ns": 4599420392001
+      },
+      {
+        "txn": 15,
+        "sequence": 15,
+        "handoff_ns": 4595509112223,
+        "fsync_start_ns": 4598687949401,
+        "fsync_end_ns": 4599420207089,
+        "ack_write_end_ns": 4599420601283
+      },
+      {
+        "txn": 16,
+        "sequence": 16,
+        "handoff_ns": 4595709242779,
+        "fsync_start_ns": 4598687949401,
+        "fsync_end_ns": 4599420207089,
+        "ack_write_end_ns": 4599420732490
+      },
+      {
+        "txn": 17,
+        "sequence": 17,
+        "handoff_ns": 4595909276382,
+        "fsync_start_ns": 4598687949401,
+        "fsync_end_ns": 4599420207089,
+        "ack_write_end_ns": 4599420855900
+      },
+      {
+        "txn": 18,
+        "sequence": 18,
+        "handoff_ns": 4596109181982,
+        "fsync_start_ns": 4598687949401,
+        "fsync_end_ns": 4599420207089,
+        "ack_write_end_ns": 4599420973884
+      },
+      {
+        "txn": 19,
+        "sequence": 19,
+        "handoff_ns": 4596309259364,
+        "fsync_start_ns": 4599423725332,
+        "fsync_end_ns": 4599883170786,
+        "ack_write_end_ns": 4599883290530
+      },
+      {
+        "txn": 20,
+        "sequence": 20,
+        "handoff_ns": 4596509263225,
+        "fsync_start_ns": 4599423725332,
+        "fsync_end_ns": 4599883170786,
+        "ack_write_end_ns": 4599883387050
+      },
+      {
+        "txn": 31,
+        "sequence": 31,
+        "handoff_ns": 4598708810701,
+        "fsync_start_ns": 4599423725332,
+        "fsync_end_ns": 4599883170786,
+        "ack_write_end_ns": 4599883443348
+      }
+    ]
+  },
+  "fixed": {
+    "records": 32,
+    "poll_drops": [],
+    "peak_slots": 2,
+    "injected_s": {},
+    "raw_sha256": "e552e86f8357537c10814b4ecba5105d269bd078ebad5a28f4808f584e1c8b2c",
+    "storage_io": {
+      "rfb8_write": {
+        "count": 32,
+        "total_us": 579.1990000000001,
+        "max_us": 25.445
+      },
+      "uart_write": {
+        "count": 32,
+        "total_us": 8362.752,
+        "max_us": 1503.328
+      },
+      "jsonl_write": {
+        "count": 32,
+        "total_us": 2111.9149999999995,
+        "max_us": 1499.532
+      },
+      "rfb8_flush": {
+        "count": 16,
+        "total_us": 7011.571999999999,
+        "max_us": 959.169
+      },
+      "rfb8_fsync": {
+        "count": 16,
+        "total_us": 255474.677,
+        "max_us": 155502.895
+      },
+      "ack_send": {
+        "count": 32,
+        "total_us": 1100.057,
+        "max_us": 87.15
+      },
+      "record_to_ack": {
+        "count": 32,
+        "total_us": 4383647.7469999995,
+        "max_us": 376408.142
+      },
+      "ack_retry": {
+        "count": 60,
+        "total_us": 2469.407,
+        "max_us": 153.522
+      },
+      "final_flush": {
+        "count": 3,
+        "total_us": 1290.3229999999999,
+        "max_us": 687.033
+      },
+      "final_fsync": {
+        "count": 3,
+        "total_us": 29191.61,
+        "max_us": 16275.729
+      }
+    },
+    "durable_ack_timeline": [
+      {
+        "txn": 0,
+        "sequence": 0,
+        "handoff_ns": 4599962317239,
+        "fsync_start_ns": 4600183066888,
+        "fsync_end_ns": 4600191123912,
+        "ack_write_end_ns": 4600191230229
+      },
+      {
+        "txn": 1,
+        "sequence": 1,
+        "handoff_ns": 4600163031367,
+        "fsync_start_ns": 4600183066888,
+        "fsync_end_ns": 4600191123912,
+        "ack_write_end_ns": 4600191320398
+      },
+      {
+        "txn": 2,
+        "sequence": 2,
+        "handoff_ns": 4600362426559,
+        "fsync_start_ns": 4600583078262,
+        "fsync_end_ns": 4600590569292,
+        "ack_write_end_ns": 4600590679943
+      },
+      {
+        "txn": 3,
+        "sequence": 3,
+        "handoff_ns": 4600562802606,
+        "fsync_start_ns": 4600583078262,
+        "fsync_end_ns": 4600590569292,
+        "ack_write_end_ns": 4600590772037
+      },
+      {
+        "txn": 4,
+        "sequence": 4,
+        "handoff_ns": 4600762831298,
+        "fsync_start_ns": 4600984121996,
+        "fsync_end_ns": 4600989976362,
+        "ack_write_end_ns": 4600990112124
+      },
+      {
+        "txn": 5,
+        "sequence": 5,
+        "handoff_ns": 4600962651057,
+        "fsync_start_ns": 4600984121996,
+        "fsync_end_ns": 4600989976362,
+        "ack_write_end_ns": 4600990253516
+      },
+      {
+        "txn": 6,
+        "sequence": 6,
+        "handoff_ns": 4601162946216,
+        "fsync_start_ns": 4601383501899,
+        "fsync_end_ns": 4601389257799,
+        "ack_write_end_ns": 4601389372302
+      },
+      {
+        "txn": 7,
+        "sequence": 7,
+        "handoff_ns": 4601362422338,
+        "fsync_start_ns": 4601383501899,
+        "fsync_end_ns": 4601389257799,
+        "ack_write_end_ns": 4601389476489
+      },
+      {
+        "txn": 8,
+        "sequence": 8,
+        "handoff_ns": 4601562948854,
+        "fsync_start_ns": 4601783869326,
+        "fsync_end_ns": 4601792724829,
+        "ack_write_end_ns": 4601792862721
+      },
+      {
+        "txn": 9,
+        "sequence": 9,
+        "handoff_ns": 4601762937696,
+        "fsync_start_ns": 4601783869326,
+        "fsync_end_ns": 4601792724829,
+        "ack_write_end_ns": 4601792991816
+      },
+      {
+        "txn": 10,
+        "sequence": 10,
+        "handoff_ns": 4601962793700,
+        "fsync_start_ns": 4602183509776,
+        "fsync_end_ns": 4602339088951,
+        "ack_write_end_ns": 4602339210027
+      },
+      {
+        "txn": 11,
+        "sequence": 11,
+        "handoff_ns": 4602162565591,
+        "fsync_start_ns": 4602183509776,
+        "fsync_end_ns": 4602339088951,
+        "ack_write_end_ns": 4602339321585
+      },
+      {
+        "txn": 12,
+        "sequence": 12,
+        "handoff_ns": 4602362822936,
+        "fsync_start_ns": 4602583566069,
+        "fsync_end_ns": 4602589155595,
+        "ack_write_end_ns": 4602589262282
+      },
+      {
+        "txn": 13,
+        "sequence": 13,
+        "handoff_ns": 4602562846147,
+        "fsync_start_ns": 4602583566069,
+        "fsync_end_ns": 4602589155595,
+        "ack_write_end_ns": 4602589361414
+      },
+      {
+        "txn": 14,
+        "sequence": 14,
+        "handoff_ns": 4602763254649,
+        "fsync_start_ns": 4602983846465,
+        "fsync_end_ns": 4602992413072,
+        "ack_write_end_ns": 4602992530945
+      },
+      {
+        "txn": 15,
+        "sequence": 15,
+        "handoff_ns": 4602962718814,
+        "fsync_start_ns": 4602983846465,
+        "fsync_end_ns": 4602992413072,
+        "ack_write_end_ns": 4602992635762
+      },
+      {
+        "txn": 16,
+        "sequence": 16,
+        "handoff_ns": 4603162919569,
+        "fsync_start_ns": 4603383478939,
+        "fsync_end_ns": 4603387480987,
+        "ack_write_end_ns": 4603387594804
+      },
+      {
+        "txn": 17,
+        "sequence": 17,
+        "handoff_ns": 4603362409382,
+        "fsync_start_ns": 4603383478939,
+        "fsync_end_ns": 4603387480987,
+        "ack_write_end_ns": 4603387677121
+      },
+      {
+        "txn": 18,
+        "sequence": 18,
+        "handoff_ns": 4603562822456,
+        "fsync_start_ns": 4603783567241,
+        "fsync_end_ns": 4603789581220,
+        "ack_write_end_ns": 4603789699500
+      },
+      {
+        "txn": 19,
+        "sequence": 19,
+        "handoff_ns": 4603762844175,
+        "fsync_start_ns": 4603783567241,
+        "fsync_end_ns": 4603789581220,
+        "ack_write_end_ns": 4603789806317
+      },
+      {
+        "txn": 20,
+        "sequence": 20,
+        "handoff_ns": 4603962830983,
+        "fsync_start_ns": 4604183605859,
+        "fsync_end_ns": 4604193028299,
+        "ack_write_end_ns": 4604193200080
+      },
+      {
+        "txn": 21,
+        "sequence": 21,
+        "handoff_ns": 4604162930849,
+        "fsync_start_ns": 4604183605859,
+        "fsync_end_ns": 4604193028299,
+        "ack_write_end_ns": 4604193373399
+      },
+      {
+        "txn": 22,
+        "sequence": 22,
+        "handoff_ns": 4604362434407,
+        "fsync_start_ns": 4604583311248,
+        "fsync_end_ns": 4604588202592,
+        "ack_write_end_ns": 4604588354373
+      },
+      {
+        "txn": 23,
+        "sequence": 23,
+        "handoff_ns": 4604562946448,
+        "fsync_start_ns": 4604583311248,
+        "fsync_end_ns": 4604588202592,
+        "ack_write_end_ns": 4604588494283
+      },
+      {
+        "txn": 24,
+        "sequence": 24,
+        "handoff_ns": 4604762978189,
+        "fsync_start_ns": 4604983750029,
+        "fsync_end_ns": 4604990199109,
+        "ack_write_end_ns": 4604990328001
+      },
+      {
+        "txn": 25,
+        "sequence": 25,
+        "handoff_ns": 4604962804571,
+        "fsync_start_ns": 4604983750029,
+        "fsync_end_ns": 4604990199109,
+        "ack_write_end_ns": 4604990466763
+      },
+      {
+        "txn": 26,
+        "sequence": 26,
+        "handoff_ns": 4605162919051,
+        "fsync_start_ns": 4605383484924,
+        "fsync_end_ns": 4605391874637,
+        "ack_write_end_ns": 4605391984695
+      },
+      {
+        "txn": 27,
+        "sequence": 27,
+        "handoff_ns": 4605362401722,
+        "fsync_start_ns": 4605383484924,
+        "fsync_end_ns": 4605391874637,
+        "ack_write_end_ns": 4605392108809
+      },
+      {
+        "txn": 28,
+        "sequence": 28,
+        "handoff_ns": 4605562815690,
+        "fsync_start_ns": 4605783509884,
+        "fsync_end_ns": 4605787923421,
+        "ack_write_end_ns": 4605788062146
+      },
+      {
+        "txn": 29,
+        "sequence": 29,
+        "handoff_ns": 4605762816174,
+        "fsync_start_ns": 4605783509884,
+        "fsync_end_ns": 4605787923421,
+        "ack_write_end_ns": 4605788165241
+      },
+      {
+        "txn": 30,
+        "sequence": 30,
+        "handoff_ns": 4605962931879,
+        "fsync_start_ns": 4606183686387,
+        "fsync_end_ns": 4606190978873,
+        "ack_write_end_ns": 4606191231378
+      },
+      {
+        "txn": 31,
+        "sequence": 31,
+        "handoff_ns": 4606163385870,
+        "fsync_start_ns": 4606183686387,
+        "fsync_end_ns": 4606190978873,
+        "ack_write_end_ns": 4606191507051
+      }
+    ]
+  },
+  "mirrored_sha256": {
+    "tag.rfb8": "e552e86f8357537c10814b4ecba5105d269bd078ebad5a28f4808f584e1c8b2c",
+    "tag.uart": "e552e86f8357537c10814b4ecba5105d269bd078ebad5a28f4808f584e1c8b2c",
+    "tag.jsonl": "d012dd64f544502e9ec3eb0ffc9216cfeb69993918a4d114fa2565069ecfa0be"
+  }
+}

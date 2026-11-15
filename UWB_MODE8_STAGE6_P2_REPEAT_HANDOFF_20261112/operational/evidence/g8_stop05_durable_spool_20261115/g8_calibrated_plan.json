@@ -1,0 +1,48 @@
+{
+  "route_id": 3569335779,
+  "mode": 8,
+  "stage": 6,
+  "period_us": 200000,
+  "points": [
+    {
+      "point_id": "STOP01",
+      "count": 32
+    },
+    {
+      "point_id": "STOP02",
+      "count": 32
+    },
+    {
+      "point_id": "STOP03",
+      "count": 32
+    },
+    {
+      "point_id": "STOP04",
+      "count": 32
+    },
+    {
+      "point_id": "STOP05",
+      "count": 32
+    },
+    {
+      "point_id": "STOP06",
+      "count": 32
+    },
+    {
+      "point_id": "STOP07",
+      "count": 32
+    },
+    {
+      "point_id": "STOP08",
+      "count": 32
+    },
+    {
+      "point_id": "STOP09",
+      "count": 32
+    },
+    {
+      "point_id": "STOP10",
+      "count": 32
+    }
+  ]
+}

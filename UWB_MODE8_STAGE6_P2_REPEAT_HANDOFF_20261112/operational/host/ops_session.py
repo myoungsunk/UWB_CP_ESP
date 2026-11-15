@@ -7,6 +7,7 @@ with a later RF measurement without an explicit attempt identity.
 """
 from __future__ import annotations
 import argparse
+from contextlib import ExitStack, contextmanager
 import hashlib
 import json
 import os
@@ -24,9 +25,15 @@ from run_pair import (Link, cir_payload_integrity, fresh_hello, restore_default_
 from capture_audit import OPERATIONAL_DRAIN_FIRMWARES, P1_FRESH_FIRMWARES, P2_FRESH_FIRMWARES, diagnostic_period_us, verify_capture
 from calibration_profile import check_record_calibration, load_profile
 from ops_archive import MAX_RECORDS, parse, to_anchor_record
-from ops_client import OperationalClient, TransportError
+from ops_client import OperationalClient, RetryableTransportError, TransportError
 from ops_usb_markers import SyncSampler
 from rfb8 import Decoder, read_file
+
+ARCHIVE_TCP_MSS = 536
+# Give the anchor time to recover when several fresh connections also stall.
+# The first attempt starts immediately. Delays apply only to TCP recovery.
+ARCHIVE_GET_RETRY_DELAYS_S = (0, 1, 3, 8, 15, 30)
+ARCHIVE_TCP_TIMEOUT_S = 20
 
 def tag_start_matches(event, identity, session):
     """Reject an active HELLO from another boot, session or RF config."""
@@ -118,6 +125,61 @@ def apply_tag_calibration(link, identity, profile):
     return test
 
 
+TAG_CAPTURE_FILES = ("tag.rfb8", "tag.uart", "tag.jsonl")
+
+
+def sync_directory(path):
+    directory = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+
+
+def physical_disk(device):
+    block = (Path("/sys/dev/block") / f"{os.major(device)}:{os.minor(device)}").resolve(strict=True)
+    if "virtual" in block.parts:
+        raise ValueError("tag spool requires a physical Linux block device")
+    return block.parent if (block / "partition").is_file() else block
+
+
+def tag_spool_identity(root, output):
+    """Bind a configured capture path to an independent physical disk."""
+    if not sys.platform.startswith("linux"):
+        raise ValueError("tag durable spool requires Linux block storage")
+    root = Path(os.path.abspath(root))
+    if root.resolve(strict=True) != root or not root.is_dir():
+        raise ValueError("tag spool root must be an existing directory without symlinks")
+    source = root.stat()
+    if physical_disk(source.st_dev) == physical_disk(output.stat().st_dev):
+        raise ValueError("tag spool and collection output must be on different physical disks")
+    return {"root": str(root), "device": source.st_dev, "inode": source.st_ino}
+
+
+def publish_tag_spool(capture, output, *, partial=False):
+    """Mirror closed capture files without overwriting an existing point."""
+    hashes = {}
+    for name in TAG_CAPTURE_FILES:
+        source = capture / name
+        if partial and not source.exists():
+            continue
+        if source.is_symlink() or not source.is_file():
+            raise ValueError(f"invalid spooled tag capture file: {name}")
+        original = source.read_bytes()
+        digest = hashlib.sha256(original).hexdigest()
+        target = output / name
+        with target.open("xb") as stream:
+            stream.write(original)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if hashlib.sha256(target.read_bytes()).hexdigest() != digest:
+            raise RuntimeError(f"copied tag file differs from durable spool: {name}")
+        hashes[name] = digest
+    sync_directory(output)
+    sync_directory(output.parent)
+    return hashes
+
+
 def write_receipt(path, receipt):
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
                                      prefix=path.name + ".", suffix=".partial", delete=False) as stream:
@@ -173,6 +235,64 @@ def wait_for_anchor(host,key,port,session,count,timeout):
         time.sleep(1)
     raise TimeoutError("Anchor did not reconnect with a verified archive; retain partial evidence")
 
+
+@contextmanager
+def open_stored_archive(host, key, port, approval_key, archive_path, stored, attempts_log):
+    """Fetch the already-stored acquisition without retrying RF or custody commands."""
+    fields = ("phase", "boot", "file", "file_session", "file_boot", "file_count", "file_crc",
+              "file_acked", "start_ack_session", "drained", "period_miss", "hw_ok",
+              "fault_latched", "failure")
+    identity = {field: stored[field] for field in fields}
+    if (identity["phase"] != "STORED" or identity["file"] is not True
+            or identity["file_acked"] is not False or identity["file_boot"] != identity["boot"]):
+        raise TransportError("expected an unacknowledged archive from this anchor boot")
+    prior_partials = []
+    for number, retry_delay in enumerate(ARCHIVE_GET_RETRY_DELAYS_S, start=1):
+        if retry_delay:
+            time.sleep(retry_delay)
+        trace = {"attempt": number, "phase": "connect_auth", "requested_mss": ARCHIVE_TCP_MSS,
+                 "socket_timeout_s": ARCHIVE_TCP_TIMEOUT_S, "retry_wait_s": retry_delay}
+        attempts_log.append(trace)
+        start = time.monotonic()
+        partial_pattern = archive_path.name + ".*.partial"
+        existing = set(archive_path.parent.glob(partial_pattern))
+        with ExitStack() as connection:
+            try:
+                client = OperationalClient(host, key, port, approval_key=approval_key,
+                                           timeout=ARCHIVE_TCP_TIMEOUT_S, archive_mss=ARCHIVE_TCP_MSS)
+                ctl = connection.enter_context(client)
+                trace["socket_send_mss"] = ctl.socket_send_mss
+                trace["phase"] = "status"
+                status = json.loads(ctl.command("STATUS"))
+                if ctl.boot != identity["boot"] or any(
+                        status.get(field) != value or field not in status
+                        for field, value in identity.items()):
+                    raise TransportError("stored archive identity changed before GET")
+                doc = ctl.get_archive(archive_path, identity["file_session"], ack=False,
+                                      expected_stored=identity, prior_partials=prior_partials,
+                                      trace=trace)
+            except RetryableTransportError as exc:
+                trace["error"] = str(exc)
+                trace["partials"] = []
+                for partial in sorted(set(archive_path.parent.glob(partial_pattern)) - existing):
+                    data = partial.read_bytes()
+                    prior_partials.append(data)
+                    trace["partials"].append({"name": partial.name, "bytes": len(data),
+                                              "sha256": hashlib.sha256(data).hexdigest()})
+                if number == len(ARCHIVE_GET_RETRY_DELAYS_S):
+                    raise
+            except Exception as exc:
+                trace["error"] = str(exc)
+                raise
+            else:
+                trace["validated_partial_count"] = len(prior_partials)
+                trace["elapsed_ms"] = round((time.monotonic() - start) * 1000, 3)
+                yield ctl, doc
+                return
+            finally:
+                trace.setdefault("elapsed_ms", round((time.monotonic() - start) * 1000, 3))
+
+
 def stop_and_drain_tag(link, identity, session, directory):
     request=secrets.randbits(32) or 1
     def correlated(event, field):
@@ -192,7 +312,10 @@ def stop_and_drain_tag(link, identity, session, directory):
     proof=fresh_hello(link, identity, session, baud=2000000, period_us=200000)
     restored=restore_default_baud(link, 200000, identity=identity, session=session)
     link.close()
-    stats.update({k: v for k, v in link.stats().items() if k in ("storage_handoff", "storage_io")})
+    stats.update({k: v for k, v in link.stats().items() if k in (
+        "storage_handoff", "storage_io", "diagnostic_handoff", "diagnostic_error",
+        "durable_commit_counts", "durable_ack_timeline",
+    )})
     shutdown={"stopped":stopped, "drained":drained, "status_proof":proof, "baud_restore_proof":restored}
     if not verify_shutdown_wire(directory, {"tag":shutdown}):
         raise RuntimeError("Tag shutdown proof missing or out of order in persisted RFB8")
@@ -263,6 +386,8 @@ def main()->int:
     ap.add_argument("--period-us",type=int,default=200000)
     ap.add_argument("--baud",type=int,default=2000000,choices=(921600,2000000))
     ap.add_argument("--out",type=Path,required=True)
+    ap.add_argument("--tag-durable-spool", type=Path,
+                    help="capture tag data on an independent disk before mirroring it to --out")
     ap.add_argument("--key-env",default="MODE8_AUTH_KEY_HEX")
     ap.add_argument("--approval-key-env",default="MODE8_APPROVAL_KEY_HEX")
     ap.add_argument("--anchor-reconnect-timeout",type=int,default=90)
@@ -289,11 +414,19 @@ def main()->int:
     sampler=None
     tag_start_sent=False
     shutdown_attempted=False
+    capture_dir=args.out
+    spool=None
+    publish_attempted=False
     try:
+        if args.tag_durable_spool is not None:
+            spool=tag_spool_identity(args.tag_durable_spool, args.out)
+            capture_dir=Path(tempfile.mkdtemp(prefix=f"tag-{args.session}-", dir=spool["root"]))
+            receipt["tag_durable_spool"]={**spool, "capture": str(capture_dir)}
+            sync_directory(spool["root"])
         profile = load_profile(args.calibration_profile) if args.calibration_profile else None
         if args.usb_clock_markers:
             sampler=SyncSampler(args.out)
-        link=Link("tag",args.tag_port,args.out,initial_baud=args.tag_initial_baud,
+        link=Link("tag",args.tag_port,capture_dir,initial_baud=args.tag_initial_baud,
                   separate_tag_boot_preamble=True, durable_group_commit=True,
                   **({"clock_sampler": sampler} if sampler else {}))
         time.sleep(1.2)
@@ -321,6 +454,10 @@ def main()->int:
             while sampler.job is not None:
                 sampler.pump(link)
                 time.sleep(.01)
+        if spool is not None:
+            sync_directory(capture_dir)
+            if tag_spool_identity(args.tag_durable_spool, args.out) != spool:
+                raise RuntimeError("tag spool changed before RF START")
         link.begin_capture(ident["boot"],args.session)
         tag_start_sent=True
         link.send(f"START {args.session} {args.count}")
@@ -336,7 +473,7 @@ def main()->int:
             receipt["anchor_start_reply"] = response
             try:
                 ctl.acknowledge_start(args.session, nonce)
-            except OSError as error:
+            except (OSError, RetryableTransportError) as error:
                 # Delivery may already have succeeded. Continue collecting,
                 # but only the same boot/session may prove the ACK was accepted.
                 receipt["anchor_start_ack_send_error"] = str(error)
@@ -361,7 +498,7 @@ def main()->int:
         shutdown_attempted=True
         try:
             tag_stats,receipt["tag_shutdown"]=stop_and_drain_tag(
-                finished_link, ident, args.session, args.out)
+                finished_link, ident, args.session, capture_dir)
         finally:
             if finished_link.files_finalized:
                 link=None
@@ -370,6 +507,11 @@ def main()->int:
                                 args.count)
         if profile:
             check_record_calibration(profile, "tag", finished_link.capture_records)
+        if spool is not None:
+            publish_attempted=True
+            if tag_spool_identity(args.tag_durable_spool, args.out) != spool:
+                raise RuntimeError("tag spool changed before publishing")
+            receipt["tag_durable_spool"]["mirrored_sha256"]=publish_tag_spool(capture_dir, args.out)
         stored=wait_for_anchor(args.anchor_ip,key,args.anchor_port,args.session,args.count,
                                args.anchor_reconnect_timeout)
         receipt["anchor_shutdown"]=stored
@@ -381,12 +523,13 @@ def main()->int:
         if stored.get("start_ack_session") != args.session:
             raise RuntimeError("Anchor did not prove receipt of this session's START_ACK")
         receipt["anchor_start_ack_confirmed"] = True
-        with OperationalClient(args.anchor_ip,key,args.anchor_port,approval_key=approval_key) as ctl:
-            if ctl.boot!=anchor["boot"]:
-                raise RuntimeError("Anchor restarted before GET")
-            doc=ctl.get_archive(args.out/"anchor_archive.bin",args.session,ack=False)
+        attempts = receipt["anchor_get_attempts"] = []
+        with open_stored_archive(args.anchor_ip,key,args.anchor_port,approval_key,
+                                 args.out/"anchor_archive.bin",stored,attempts) as (ctl, doc):
             audit, hashes, require_unchanged = audit_saved_pair(
                 args.out, doc, anchor, ident, tag_stats, args.session, args.count, args.period_us)
+            if spool is not None and hashes["tag.rfb8"] != receipt["tag_durable_spool"]["mirrored_sha256"]["tag.rfb8"]:
+                raise RuntimeError("audited tag capture differs from durable spool")
             receipt["paired_audit"] = audit
             receipt["raw_sha256"] = hashes
             receipt["archive"] = {k: v for k, v in doc.items() if k != "rows"}
@@ -405,7 +548,7 @@ def main()->int:
         if link and tag_start_sent and not shutdown_attempted:
             try:
                 receipt["tag_capture"], receipt["tag_shutdown"] = stop_and_drain_tag(
-                    link, ident, args.session, args.out)
+                    link, ident, args.session, capture_dir)
                 link = None
             except Exception as e:
                 receipt["shutdown_error"] = repr(e)
@@ -417,6 +560,17 @@ def main()->int:
                 except Exception as e:receipt["close_error"]=repr(e)
             if "tag_capture" not in receipt:
                 receipt["tag_capture_diagnostics"] = link.stats()
+        if spool is not None and capture_dir != args.out and not publish_attempted:
+            # A closed partial capture remains useful without authorizing ACKFILE.
+            # A stuck writer may still own the spool; leave its files in place.
+            if link is None or link.files_finalized:
+                try:
+                    if tag_spool_identity(args.tag_durable_spool, args.out) != spool:
+                        raise RuntimeError("tag spool changed before publishing partial evidence")
+                    receipt["tag_durable_spool"]["partial_sha256"]=publish_tag_spool(
+                        capture_dir, args.out, partial=True)
+                except Exception as e:
+                    receipt["spool_mirror_error"]=repr(e)
         if sampler:
             sampler.close()
         write_receipt(args.out / "operational_receipt.json", receipt)

@@ -1,0 +1,45 @@
+{
+  "archive_bytes": 54432,
+  "archive_crc": 3195182246,
+  "archive_sha256": "37e2d01df9234f8b528bb299804604761dd8190100660398d16db8f4a0373f0e",
+  "attempts": [
+    {
+      "connection_delay": 0,
+      "expected_bytes": 54432,
+      "phase": "complete",
+      "received_bytes": 54432
+    }
+  ],
+  "ip": "192.168.0.49",
+  "session": 2449506072,
+  "status": {
+    "awaiting_ack": 0,
+    "baud": 2000000,
+    "boot": 817296028,
+    "config": 264783985,
+    "deletion_key_ready": true,
+    "drained": true,
+    "event": "OPS_STATUS",
+    "failure": "",
+    "fault_latched": false,
+    "file": true,
+    "file_acked": false,
+    "file_boot": 817296028,
+    "file_count": 32,
+    "file_crc": 3195182246,
+    "file_session": 2449506072,
+    "firmware": "D8_ANCHOR_STAGE6_P1_P2_FRESH_OPS_20261114",
+    "free_slots": 5,
+    "hw_ok": true,
+    "pending": 0,
+    "period_miss": 0,
+    "period_us": 200000,
+    "phase": "STORED",
+    "records": 32,
+    "session": 2449506072,
+    "stage": 6,
+    "start_ack_protocol": 1,
+    "start_ack_session": 2449506072,
+    "wifi": true
+  }
+}

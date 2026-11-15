@@ -15,7 +15,7 @@ import zlib
 TAG_PACKAGE = Path(__file__).resolve().parents[2] / "firmware" / "tag_p2_repeat"
 sys.path[:0] = [str(TAG_PACKAGE / "tools"), str(TAG_PACKAGE / "tests")]
 
-from rfb8 import CIR_BYTES, RAW_BYTES, encode
+from rfb8 import CIR_BYTES, RAW_BYTES, Decoder, encode
 from run_pair import HANDOFF_MAX_BYTES, Link
 from test_uart_fragments import wire
 
@@ -216,6 +216,120 @@ class PiHandoffTest(unittest.TestCase):
                               "originals_equal": True, "durable_acks": 32,
                               "peak_simulated_unacked": peak_unacked,
                               "buffer": stats["storage_handoff"], "timing": timing}, sort_keys=True))
+
+    def test_backlog_commits_five_ready_records_per_fsync(self):
+        real_fsync = os.fsync
+        first_sync = threading.Event()
+        release_first_sync = threading.Event()
+        durable_offsets = []
+        frames = [packet(seq) for seq in range(11, 18)]
+        with tempfile.TemporaryDirectory() as folder:
+            link, serial, hello, prefix = self.open_link(Path(folder), durable_group_commit=True)
+
+            def hold_first_fsync(fd):
+                if threading.current_thread() is link.writer and not first_sync.is_set():
+                    first_sync.set()
+                    if not release_first_sync.wait(10):
+                        raise TimeoutError("first fsync released too late")
+                real_fsync(fd)
+                if threading.current_thread() is link.writer:
+                    durable_offsets.append(os.lseek(fd, 0, os.SEEK_CUR))
+
+            with patch("run_pair.os.fsync", side_effect=hold_first_fsync):
+                try:
+                    serial.push(usb(frames[0], 11))
+                    self.assertTrue(first_sync.wait(3))
+                    serial.push(b"".join(usb(frame, seq)
+                                         for seq, frame in enumerate(frames[1:], start=12)))
+                    with link.condition:
+                        self.assertTrue(link.condition.wait_for(
+                            lambda: link.replay.expected == 18 or link.exception, timeout=3))
+                        self.assertIsNone(link.exception)
+                    release_first_sync.set()
+                    link.wait_persisted()
+                finally:
+                    release_first_sync.set()
+                    link.close()
+
+            cumulative = [len(hello) + sum(map(len, frames[:count])) for count in (1, 6, 7)]
+            self.assertEqual(durable_offsets, cumulative)
+            self.assertEqual((Path(folder) / "tag.rfb8").read_bytes(), hello + b"".join(frames))
+            self.assertEqual((Path(folder) / "tag.uart").read_bytes(),
+                             prefix + b"".join(usb(frame, seq)
+                                               for seq, frame in enumerate(frames, start=11)))
+            stats = link.stats()
+            self.assertEqual(stats["transport"]["durable_acks_sent"], 7)
+            self.assertEqual(stats["durable_commit_counts"][5], 1)
+
+    def test_delayed_diagnostics_do_not_delay_durable_record_ack(self):
+        for stream_name in ("uart", "meta"):
+            with self.subTest(stream=stream_name), tempfile.TemporaryDirectory() as folder:
+                directory = Path(folder)
+                link, serial, hello, prefix = self.open_link(directory, durable_group_commit=True)
+                frame = packet(11)
+                incoming = usb(frame, 11)
+                writing = threading.Event()
+                release_log = threading.Event()
+                stream = getattr(link, stream_name)
+                write = stream.write
+
+                def blocked_log_write(data):
+                    writing.set()
+                    if not release_log.wait(10):
+                        raise TimeoutError("diagnostic write released too late")
+                    return write(data)
+
+                with patch.object(stream, "write", side_effect=blocked_log_write):
+                    try:
+                        serial.push(incoming)
+                        self.assertTrue(writing.wait(3))
+                        with link.condition:
+                            self.assertTrue(link.condition.wait_for(
+                                lambda: link.records == 1 or link.exception, timeout=3))
+                            self.assertIsNone(link.exception)
+                            self.assertEqual(link.records, 1)
+                        self.assertFalse(release_log.is_set())
+                        self.assertIn(b"REC_ACK 7 42 11\n", [cmd for cmd, _ in serial.writes])
+                        self.assertEqual((directory / "tag.rfb8").read_bytes(), hello + frame)
+                    finally:
+                        release_log.set()
+                        link.close()
+
+                self.assertEqual((directory / "tag.uart").read_bytes(), prefix + incoming)
+                expected_rows = [item.meta for item in Decoder().feed(hello + frame)]
+                actual_rows = [json.loads(row) for row in
+                               (directory / "tag.jsonl").read_text(encoding="utf-8").splitlines()]
+                self.assertEqual(actual_rows, expected_rows)
+
+    def test_diagnostic_write_failure_prevents_successful_finalization(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            link, serial, hello, _ = self.open_link(directory, durable_group_commit=True)
+            frame = packet(11)
+            writing = threading.Event()
+            release_log = threading.Event()
+
+            def fail_log_write(_):
+                writing.set()
+                if not release_log.wait(10):
+                    raise TimeoutError("diagnostic write released too late")
+                raise OSError("injected JSONL write failure")
+
+            with patch.object(link.meta, "write", side_effect=fail_log_write):
+                try:
+                    serial.push(usb(frame, 11))
+                    self.assertTrue(writing.wait(3))
+                    with link.condition:
+                        self.assertTrue(link.condition.wait_for(
+                            lambda: link.records == 1 or link.exception, timeout=3))
+                        self.assertEqual(link.records, 1)
+                    self.assertIn(b"REC_ACK 7 42 11\n", [cmd for cmd, _ in serial.writes])
+                finally:
+                    release_log.set()
+                    with self.assertRaisesRegex(RuntimeError, "injected JSONL write failure"):
+                        link.close()
+            self.assertEqual((directory / "tag.rfb8").read_bytes(), hello + frame)
+            self.assertIn("injected JSONL write failure", link.stats()["diagnostic_error"])
 
     def test_group_commits_pending_records_at_control_and_eof(self):
         with tempfile.TemporaryDirectory() as folder:

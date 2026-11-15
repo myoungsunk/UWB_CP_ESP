@@ -120,13 +120,16 @@ class SessionAckTests(unittest.TestCase):
                 self.assertIs(strict_shutdown_ok(receipt), expected)
 
     def test_session_acks_verified_archive_with_crc_on_get_connection(self):
-        for good_archive, ack_reply, anchor_start_ack, expected_status in (
-            (True, "ACKFILE_OK", 789, "SAVED_BOTH_ENDPOINTS"),
-            (True, "ERROR ACKFILE", 789, "INCOMPLETE"),
-            (False, "ACKFILE_OK", 789, "INCOMPLETE"),
-            (True, "ACKFILE_OK", 788, "INCOMPLETE"),
+        for good_archive, ack_reply, anchor_start_ack, send_error, expected_status in (
+            (True, "ACKFILE_OK", 789, None, "SAVED_BOTH_ENDPOINTS"),
+            (True, "ERROR ACKFILE", 789, None, "INCOMPLETE"),
+            (False, "ACKFILE_OK", 789, None, "INCOMPLETE"),
+            (True, "ACKFILE_OK", 788, None, "INCOMPLETE"),
+            (True, "ACKFILE_OK", 789, "TCP send: connection lost", "SAVED_BOTH_ENDPOINTS"),
+            (True, "ACKFILE_OK", 788, "TCP send: connection lost", "INCOMPLETE"),
         ):
-            with self.subTest(good_archive=good_archive, ack_reply=ack_reply):
+            with self.subTest(good_archive=good_archive, ack_reply=ack_reply,
+                              anchor_start_ack=anchor_start_ack, send_error=send_error):
                 with tempfile.TemporaryDirectory() as temp:
                     out = Path(temp) / "run"
                     args = ["ops_session.py", "--anchor-ip", "127.0.0.1",
@@ -143,7 +146,9 @@ class SessionAckTests(unittest.TestCase):
                     shutdown = {"status_proof": {"hello": {"sent": 11, "drops": 0, "period_miss": 0}}}
                     stored = {"phase": "STORED", "boot": 9, "session": 789, "drained": True,
                               "hw_ok": True, "fault_latched": False, "period_miss": 0,
-                              "start_ack_session": anchor_start_ack}
+                              "start_ack_session": anchor_start_ack, "failure": "",
+                              "file": True, "file_acked": False, "file_session": 789,
+                              "file_boot": 9, "file_count": 1, "file_crc": 0x89ABCDEF}
                     status_ctl, start_ctl, archive_ctl = Mock(), Mock(), Mock()
                     status_ctl.boot = start_ctl.boot = archive_ctl.boot = 9
                     status_ctl.command.return_value = json.dumps(
@@ -152,6 +157,10 @@ class SessionAckTests(unittest.TestCase):
                          "stage": 6, "period_us": 200000, "baud": 2000000, "drained": True,
                          "start_ack_protocol": 1})
                     start_ctl.request_start.return_value = ("START_READY 789 ABCDEF01", "ABCDEF01")
+                    if send_error is not None:
+                        start_ctl.acknowledge_start.side_effect = ops_session.RetryableTransportError(send_error)
+                    archive_ctl.command.return_value = json.dumps(stored)
+                    archive_ctl.socket_send_mss = None
                     archive_ctl.get_archive.return_value = {
                         "session": 789, "crc32": 0x89ABCDEF, "count": 1,
                         "rows": [{"complete": good_archive, "config": 8, "session": 789,
@@ -184,15 +193,21 @@ class SessionAckTests(unittest.TestCase):
                     self.assertEqual(receipt["status"], expected_status)
                     self.assertEqual(code, 0 if expected_status == "SAVED_BOTH_ENDPOINTS" else 2)
                     start_ctl.acknowledge_start.assert_called_once_with(789, "ABCDEF01")
+                    self.assertEqual(receipt.get("anchor_start_ack_send_error"), send_error)
                     if good_archive and anchor_start_ack == 789:
                         self.assertIs(receipt["anchor_start_ack_confirmed"], True)
                         self.assertEqual(calls.mock_calls, [
-                            call.get(out / "anchor_archive.bin", 789, ack=False),
+                            call.get(out / "anchor_archive.bin", 789, ack=False,
+                                     expected_stored={k: v for k, v in stored.items() if k != "session"},
+                                     prior_partials=[], trace=receipt["anchor_get_attempts"][0]),
                             call.ack(789, 0x89ABCDEF),
                         ])
                     else:
                         archive_ctl.acknowledge_archive.assert_not_called()
-                    archive_ctl.command.assert_not_called()
+                    if anchor_start_ack == 789:
+                        archive_ctl.command.assert_called_once_with("STATUS")
+                    else:
+                        archive_ctl.command.assert_not_called()
 
     def test_ack_uses_the_exact_replayed_bytes_and_rechecks_before_sending(self):
         with tempfile.TemporaryDirectory() as temp:

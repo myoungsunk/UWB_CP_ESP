@@ -20,7 +20,7 @@ import sys
 import tempfile
 
 from ops_archive import parse as parse_archive
-from ops_client import OperationalClient
+from ops_client import OperationalClient, RetryableTransportError
 
 MAX_POINTS=10000
 POINT_ID=re.compile(r"^[A-Za-z0-9_-]{1,32}$")
@@ -105,7 +105,8 @@ def check_point_file_hashes(receipt_file,archive_file,tag_file,proof):
             raise RouteHold(f"{field} changed after verification")
 
 
-def verify_point_files(receipt_file,archive_file,tag_file,session,count,period_us,*,expected=None):
+def verify_point_files(receipt_file,archive_file,tag_file,session,count,period_us,*,expected=None,
+                       spool_identity=None):
     paths=(receipt_file,archive_file,tag_file)
     try:
         receipt_bytes,archive_bytes,tag_bytes=(p.read_bytes() for p in paths)
@@ -130,6 +131,13 @@ def verify_point_files(receipt_file,archive_file,tag_file,session,count,period_u
                 raw_hashes.get("anchor_archive.bin")!=proof["anchor_sha256"] or
                 raw_hashes.get("tag.rfb8")!=proof["tag_sha256"]):
             raise RouteHold("raw files differ from the receipt hashes recorded before ACK")
+    if spool_identity is not None:
+        spool=receipt.get("tag_durable_spool")
+        if not isinstance(spool,dict) or any(spool.get(key)!=value for key,value in spool_identity.items()):
+            raise RouteHold("tag spool identity differs from the route journal")
+        mirrored=spool.get("mirrored_sha256")
+        if not isinstance(mirrored,dict) or mirrored.get("tag.rfb8")!=proof["tag_sha256"]:
+            raise RouteHold("tag spool mirror differs from the audited RFB8")
     if (doc["session"],doc["count"])!=(session,count):
         raise RouteHold("anchor archive mismatch")
     anchor=receipt.get("anchor_identity")
@@ -223,7 +231,7 @@ def journal_signature(doc: dict, secret: bytes) -> str:
 class RouteController:
     def __init__(self,plan,out,anchor_ip,tag_port,key,*,anchor_port=29310,
                  initial_baud=921600,resume=False,manual_confirm=False,timeout=90,
-                 approval_key=None,calibration_profile=None):
+                 approval_key=None,calibration_profile=None,tag_durable_spool=None):
         self.plan=validate_plan(plan)
         if len(key)!=32:raise ValueError("32-byte HMAC key required")
         self.out=Path(out);self.path=self.out/"route_receipt.json"
@@ -234,20 +242,31 @@ class RouteController:
             raise ValueError("custody key must be separate from TCP login key")
         self.approval_key=approval_key
         self.calibration_profile = Path(calibration_profile) if calibration_profile is not None else None
+        self.tag_durable_spool=tag_durable_spool
         self._journal_key=approval_key if approval_key is not None else key
         self.digest=hashlib.sha256(json.dumps(plan,sort_keys=True,separators=(",",":")).encode()).hexdigest()
         if resume:
             if not self.path.is_file():raise RouteHold("resume requires existing durable journal")
+            self.spool_identity=self.configured_spool()
             self.data=self.load_journal()
         else:
             if self.out.exists():raise FileExistsError(self.out)
             self.out.mkdir(parents=True)
+            self.spool_identity=self.configured_spool()
             self.data={"schema":"mode8.route.v1","route_id":plan["route_id"],
                        "plan_sha256":self.digest,"status":"IN_PROGRESS","points":[
                 {"point_id":pt["point_id"],"count":pt["count"],
                  "session":derive_session(plan["route_id"],i),"state":"PENDING"}
                 for i,pt in enumerate(plan["points"])]}
+            if self.spool_identity is not None:
+                self.data["tag_durable_spool"]=self.spool_identity
             self.save()
+
+    def configured_spool(self):
+        if self.tag_durable_spool is not None:
+            from ops_session import tag_spool_identity
+            return tag_spool_identity(self.tag_durable_spool,self.out)
+        return None
 
     def load_journal(self):
         try:
@@ -259,6 +278,8 @@ class RouteController:
                 or not hmac.compare_digest(signature,journal_signature(data,self._journal_key))):
             raise RouteHold("route journal authentication failed; do not resume RF")
         validate_journal(data,self.plan,self.digest)
+        if data.get("tag_durable_spool")!=self.spool_identity:
+            raise RouteHold("tag spool configuration changed since the route was created")
         return data
 
     def save(self):
@@ -278,7 +299,8 @@ class RouteController:
         expected=entry if entry["state"] in ("VERIFIED","PURGE_INTENT","PURGED") or (
             any(key in entry for key in PROOF_FIELDS)) else None
         return verify_point_files(*self.point_files(index),entry["session"],entry["count"],
-                                  self.plan["period_us"],expected=expected)
+                                  self.plan["period_us"],expected=expected,
+                                  spool_identity=self.spool_identity)
 
     def anchor_status(self):
         with OperationalClient(self.anchor_ip,self.key,self.anchor_port,timeout=5) as client:
@@ -327,6 +349,8 @@ class RouteController:
         entry=self.data["points"][index]
         folder=self.point_folder(index)
         if folder.exists():raise RouteHold("untracked point path already exists; no automatic RF rerun")
+        if self.configured_spool()!=self.spool_identity:
+            raise RouteHold("tag spool changed before starting the point")
         if self.manual_confirm:
             input(f"Move robot to point {entry['point_id']} and press Enter to begin: ")
         # Journal REQUESTED BEFORE the command can reach the anchor.
@@ -339,6 +363,8 @@ class RouteController:
                  "--tag-initial-baud",str(self.initial_baud if index==0 else 921600)]
         if self.calibration_profile is not None:
             command.extend(("--calibration-profile", str(self.calibration_profile)))
+        if self.spool_identity is not None:
+            command.extend(("--tag-durable-spool", self.spool_identity["root"]))
         env=os.environ.copy()
         env["MODE8_AUTH_KEY_HEX"]=self.key.hex()
         env.pop("MODE8_APPROVAL_KEY_HEX",None)
@@ -386,6 +412,7 @@ def main():
     ap.add_argument("--resume",action="store_true")
     ap.add_argument("--manual-confirm",action="store_true")
     ap.add_argument("--calibration-profile", type=Path)
+    ap.add_argument("--tag-durable-spool", type=Path)
     args=ap.parse_args()
     key=bytes.fromhex(os.getenv(args.key_env,""))
     approval_key=bytes.fromhex(os.getenv(args.approval_key_env,""))
@@ -396,11 +423,12 @@ def main():
                             args.out,args.anchor_ip,args.tag_port,key,
                             anchor_port=args.anchor_port,initial_baud=args.tag_initial_baud,
                             resume=args.resume,manual_confirm=args.manual_confirm,
-                            approval_key=approval_key,calibration_profile=args.calibration_profile)
+                            approval_key=approval_key,calibration_profile=args.calibration_profile,
+                            tag_durable_spool=args.tag_durable_spool)
         ctl.run()
         print(f"Mode8 route complete: {ctl.path}")
         return 0
-    except (ValueError,RouteHold,FileExistsError,OSError) as exc:
+    except (ValueError,RouteHold,FileExistsError,OSError,RetryableTransportError) as exc:
         print(f"HOLD: {exc}; inspect local journal before any RF rerun",file=sys.stderr)
         return 2
 

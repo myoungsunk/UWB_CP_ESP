@@ -23,9 +23,12 @@ from calibration_profile import load_profile, check_record_calibration
 STOP_ACK_TIMEOUT_S = 5
 FINAL_UART_QUIET_S = 0.04
 FINAL_STORAGE_TIMEOUT_S = 5
-HANDOFF_MAX_BYTES = 512 * 1024
+# Bound the storage handoff, including copies of UART, restored RFB8 and
+# decoded payloads, while the tag waits for durable ACKs.
+HANDOFF_MAX_BYTES = 1024 * 1024
 HANDOFF_COALESCE_BYTES = 32 * 1024
-DURABLE_GROUP_MAX_RECORDS = 3
+DURABLE_GROUP_NORMAL_RECORDS = 3
+DURABLE_GROUP_MAX_RECORDS = 5
 DURABLE_GROUP_WAIT_NS = 220_000_000
 BOOT_PREAMBLE_MAX_BYTES = 4096
 
@@ -75,11 +78,26 @@ class CaptureHandoff:
                 tail.charge += charge
                 tail.received_ns = received_ns
             else:
-                self.batches.append(CaptureBatch(bytearray(wire), bytearray(restored),
-                                                 packets, duplicates, context, charge, received_ns))
-                self.unfinished_tasks += 1
-                self.peak_batches = max(self.peak_batches, self.unfinished_tasks)
+                self._append(CaptureBatch(bytearray(wire), bytearray(restored),
+                                          packets, duplicates, context, charge, received_ns))
             self.pending_bytes += charge
+            self.peak_bytes = max(self.peak_bytes, self.pending_bytes)
+            self.condition.notify_all()
+
+    def _append(self, batch):
+        self.batches.append(batch)
+        self.unfinished_tasks += 1
+        self.peak_batches = max(self.peak_batches, self.unfinished_tasks)
+
+    def forward(self, batch):
+        # The batch has already left the coalescing queue and is read-only.
+        # Charge the shared reference until this consumer has finished with it.
+        with self.condition:
+            if self.pending_bytes + batch.charge > self.limit:
+                self.rejected_bytes = batch.charge
+                raise Full
+            self._append(batch)
+            self.pending_bytes += batch.charge
             self.peak_bytes = max(self.peak_bytes, self.pending_bytes)
             self.condition.notify_all()
 
@@ -342,8 +360,13 @@ class Link:
         self.raw = (directory/f"{name}.rfb8").open("wb")
         self.meta = (directory/f"{name}.jsonl").open("w", encoding="utf-8")
         self.handoff = CaptureHandoff(self.condition, handoff_limit_bytes)
+        self.log_handoff = CaptureHandoff(self.condition, handoff_limit_bytes) if durable_group_commit else None
+        self.log_input_done = False
+        self.log_overflow_batch = None
+        self.diagnostic_error = None
         self.storage_io = {}
         self.durable_group_commit = durable_group_commit
+        self.durable_commit_counts = {}
         self.clock_sampler = clock_sampler
         self.durable_ack_timeline = deque(maxlen=64)
         self.reader_done = threading.Event()
@@ -359,6 +382,10 @@ class Link:
         self.accept_acks = False
         self.writer = threading.Thread(target=self._persist, daemon=True)
         self.thread = threading.Thread(target=self._read, daemon=True)
+        self.log_writer = None
+        if self.log_handoff is not None:
+            self.log_writer = threading.Thread(target=self._persist_logs, daemon=True)
+            self.log_writer.start()
         self.writer.start()
         self.thread.start()
 
@@ -499,12 +526,7 @@ class Link:
                     inflight.append(batch)
                     self._persist_batch(batch, group)
                 if group and time.perf_counter_ns() - group[0][0].received_ns >= DURABLE_GROUP_WAIT_NS:
-                    with self.condition:
-                        # A slow fsync may have queued more ready records. Consume those
-                        # without another wait so a new fsync can cover the backlog.
-                        ready = any(p.kind == 2 for b in self.handoff.batches
-                                    if b.context == group[0][0].context for p in b.packets)
-                    if not ready:
+                    if not self._has_ready_record(group[0][0].context):
                         self._commit_records(group)
                 charged = {id(b) for b, _, _ in group}
                 for b in inflight:
@@ -518,6 +540,36 @@ class Link:
         finally:
             for batch in inflight:
                 self.handoff.done(batch)
+            with self.condition:
+                self.log_input_done = True
+                self.condition.notify_all()
+
+    def _has_ready_record(self, context):
+        with self.condition:
+            return any(p.kind == 2 for b in self.handoff.batches if b.context == context for p in b.packets)
+
+    def _write_logs(self, batch):
+        if batch.wire:
+            self._timed("uart_write", self.uart.write, batch.wire)
+        for packet in batch.packets:
+            self._timed("jsonl_write", self.meta.write, json.dumps(packet.meta, ensure_ascii=False) + "\n")
+
+    def _persist_logs(self):
+        try:
+            while True:
+                with self.condition:
+                    self.condition.wait_for(lambda: bool(self.log_handoff.batches) or self.log_input_done)
+                    batch = self.log_handoff.take()
+                if batch is None:
+                    return
+                try:
+                    self._write_logs(batch)
+                finally:
+                    self.log_handoff.done(batch)
+        except Exception as exc:
+            with self.condition:
+                self.diagnostic_error = repr(exc)
+                self._fail(exc)
 
     def _publish_record(self, meta):
         with self.condition:
@@ -536,6 +588,9 @@ class Link:
         fsync_start_ns = time.perf_counter_ns()
         self._timed("rfb8_fsync", os.fsync, self.raw.fileno())
         fsync_end_ns = time.perf_counter_ns()
+        with self.condition:
+            size = len(group)
+            self.durable_commit_counts[size] = self.durable_commit_counts.get(size, 0) + 1
         for batch, sequence, meta in group:
             identity = batch.context[2]
             if not self._ack(sequence, identity):
@@ -563,13 +618,24 @@ class Link:
         active, sealed, identity = batch.context
         if group and group[0][0].context != batch.context:
             self._commit_records(group)
-        if batch.wire:
+        if self.log_handoff is not None:
+            try:
+                self.log_handoff.forward(batch)
+            except Full as exc:
+                self.log_overflow_batch = batch
+                error = RuntimeError(f"{self.name}: diagnostic handoff exceeded {self.log_handoff.limit} bytes")
+                with self.condition:
+                    self.capture_overflow = True
+                    self.diagnostic_error = repr(error)
+                raise error from exc
+        elif batch.wire:
             self._timed("uart_write", self.uart.write, batch.wire)
         if batch.restored:
             self._timed("rfb8_write", self.raw.write, batch.restored)
         for packet in batch.packets:
             m = packet.meta
-            self._timed("jsonl_write", self.meta.write, json.dumps(m, ensure_ascii=False) + "\n")
+            if self.log_handoff is None:
+                self._timed("jsonl_write", self.meta.write, json.dumps(m, ensure_ascii=False) + "\n")
             if packet.kind == 2 and active:
                 m = dict(m)
                 m['_raw_integrity_verified'] = cir_payload_integrity(m, packet.raw)
@@ -580,7 +646,12 @@ class Link:
                     if not m['_raw_integrity_verified']:
                         raise ValueError(f"{self.name}: RFB8 CIR integrity failure")
                     group.append((batch, packet.sequence, m))
-                    if not self.durable_group_commit or len(group) >= DURABLE_GROUP_MAX_RECORDS:
+                    # After the normal group size, consume only work that is
+                    # already available. Never wait for a fourth or fifth record.
+                    ready_in_batch = len(group) >= DURABLE_GROUP_NORMAL_RECORDS and packet is not batch.packets[-1]
+                    if (not self.durable_group_commit or len(group) >= DURABLE_GROUP_MAX_RECORDS
+                            or (len(group) >= DURABLE_GROUP_NORMAL_RECORDS and not ready_in_batch
+                                and not self._has_ready_record(batch.context))):
                         self._commit_records(group)
                 else:
                     self._publish_record(m)
@@ -623,9 +694,12 @@ class Link:
     def wait_persisted(self, timeout=5):
         deadline = time.monotonic() + timeout
         with self.condition:
-            while self.handoff.unfinished_tasks:
+            while True:
                 if self.exception:
                     raise RuntimeError(self.exception)
+                if (not self.handoff.unfinished_tasks
+                        and (self.log_handoff is None or not self.log_handoff.unfinished_tasks)):
+                    return
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise TimeoutError(f"{self.name}: durable handoff drain timeout")
@@ -710,15 +784,25 @@ class Link:
     def _finish_files(self, errors) -> None:
         try:
             with self.raw, self.meta, self.uart:
+                if self.boot_preamble is not None and self.boot_preamble.pending:
+                    self.raw.write(self.boot_preamble.pending)
+                self._timed("final_flush", self.raw.flush)
+                self._timed("final_fsync", os.fsync, self.raw.fileno())
+                if self.log_handoff is not None:
+                    while (batch := self.log_handoff.take()) is not None:
+                        try:
+                            self._write_logs(batch)
+                        finally:
+                            self.log_handoff.done(batch)
+                if self.log_overflow_batch is not None:
+                    self._write_logs(self.log_overflow_batch)
                 while (batch := self.handoff.take()) is not None:
                     try:
                         self._timed("uart_write", self.uart.write, batch.wire)
                     finally:
                         self.handoff.done(batch)
                 self.uart.write(self.overflow_wire)
-                if self.boot_preamble is not None and self.boot_preamble.pending:
-                    self.raw.write(self.boot_preamble.pending)
-                for stream in (self.raw, self.meta, self.uart):
+                for stream in (self.meta, self.uart):
                     self._timed("final_flush", stream.flush)
                     self._timed("final_fsync", os.fsync, stream.fileno())
             with self.condition:
@@ -742,6 +826,10 @@ class Link:
                 self.writer.join(timeout=1)
             if self.thread.is_alive() or self.writer.is_alive():
                 raise TimeoutError(f"{self.name}: serial reader or durable writer did not finish")
+            if self.log_writer is not None:
+                self.log_writer.join(timeout=FINAL_STORAGE_TIMEOUT_S)
+                if self.log_writer.is_alive():
+                    raise TimeoutError(f"{self.name}: diagnostic writer did not finish")
             errors = []
             finalizer = threading.Thread(target=self._finish_files, args=(errors,), daemon=True)
             finalizer.start()
@@ -752,6 +840,8 @@ class Link:
                 raise RuntimeError(f"{self.name}: final capture storage failed: {errors}")
             if self.writer_error:
                 raise RuntimeError(self.writer_error)
+            if self.diagnostic_error:
+                raise RuntimeError(self.diagnostic_error)
 
     def stats(self) -> dict:
         with self.condition:
@@ -780,7 +870,15 @@ class Link:
                     "capture_overflow": self.capture_overflow,
                     "storage_handoff": handoff,
                     "storage_io": {key: dict(value) for key, value in self.storage_io.items()},
-                    **({"durable_ack_timeline": list(self.durable_ack_timeline)}
+                    **({"durable_ack_timeline": list(self.durable_ack_timeline),
+                        "durable_commit_counts": dict(self.durable_commit_counts),
+                        "diagnostic_error": self.diagnostic_error,
+                        "diagnostic_handoff": {
+                            "pending_batches": self.log_handoff.unfinished_tasks,
+                            "limit_bytes": self.log_handoff.limit,
+                            "peak_bytes": self.log_handoff.peak_bytes,
+                            "rejected_bytes": self.log_handoff.rejected_bytes,
+                        }}
                        if self.durable_group_commit else {}),
                     "decoder": current, "capture_decoder": delta,
                     "tag_boot_preamble_bytes": (self.boot_preamble.frame_offset or 0)
