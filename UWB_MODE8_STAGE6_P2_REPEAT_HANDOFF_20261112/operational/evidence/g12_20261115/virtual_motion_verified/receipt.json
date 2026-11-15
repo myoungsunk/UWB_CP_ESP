@@ -1,0 +1,33 @@
+{
+  "status": "PASS_VIRTUAL_REPLAY",
+  "rf_session": 2290440025,
+  "transactions": 72,
+  "events_joined": 216,
+  "virtual_profile": {
+    "speed_m_s": 0.2,
+    "turn_rate_deg_s": 45.0,
+    "turn_window_s": [
+      5.0,
+      7.0
+    ]
+  },
+  "events_by_phase": {
+    "straight_1": 76,
+    "turn": 30,
+    "straight_2": 110
+  },
+  "p2_retry_txns_with_actual_timestamp": [
+    19
+  ],
+  "max_time_bound_ms": 1.398304,
+  "position_error_bound_mm": 2.2253978589083045,
+  "yaw_error_bound_deg": 0.49475973934189654,
+  "deliberately_shifted_10ms_events_rejected": 216,
+  "physical_motion_actuated": false,
+  "inputs_sha256": {
+    "timing_verdict": "16a1518883b3fa4901f247adf21c39b93a2a941854a73cf1b282023b76667203",
+    "capture_receipt": "cfd41bcf7bbf5fe6236883c1efc241a777fd54cfac3da943b26626882b67668d",
+    "odom": "ac6009145cea961e20bfdf59f3f4695abbc8d82599bc572b32360d4f6ccf4332",
+    "imu": "75dcb0b2bb4bca7c6d0b66f7325a14368339fe02c0f81e2de531101413627ace"
+  }
+}

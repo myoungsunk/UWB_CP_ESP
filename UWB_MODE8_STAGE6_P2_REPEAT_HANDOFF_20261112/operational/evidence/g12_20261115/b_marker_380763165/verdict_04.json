@@ -1,0 +1,219 @@
+{
+  "status": "PHYSICAL_HOLD",
+  "question": "G12 tag SYS_TIME to Pi/ROS clock and anchor POLL TX/RX bridge",
+  "rf_session": 2481961984,
+  "requested_transactions": 72,
+  "contract": {
+    "max_heldout_rms_ms_each_tag_radio_phase": 2.0,
+    "max_bounded_usb_plus_ros_uncertainty_ms": 2.0,
+    "esp_timer_lower_relative_rate": 0.999,
+    "heldout_policy": "chronological index modulo 5, held out separately within before/during/after for each tag radio",
+    "coarse_wrap_policy": "Pi monotonic send/receive bracket resolves DW40 wrap; no extrapolation claim"
+  },
+  "marker_status_counts": {
+    "before": {
+      "ok": 12
+    },
+    "during": {
+      "rejected": 4,
+      "ok": 20
+    },
+    "after": {
+      "ok": 12
+    }
+  },
+  "tag_radio_models": {
+    "A": {
+      "mean_x": 648267329024.0,
+      "mean_ns": 106745269101555.78,
+      "slope_ns_per_tick": 0.015649374109330687,
+      "ppm_vs_nominal": -42.55291163146602,
+      "samples": 18,
+      "training_rms_ms": 0.1460915290177437,
+      "heldout_rms_ms": 0.09415455961398099,
+      "heldout_bounded_worst_case_ms": 0.620139609375,
+      "all_valid_bounded_worst_case_ms": 1.3885188125,
+      "heldout_by_phase": {
+        "before": {
+          "training_samples": 5,
+          "heldout_samples": 1,
+          "heldout_rms_ms": 0.122316328125,
+          "heldout_max_abs_midpoint_error_ms": 0.122316328125,
+          "heldout_bounded_worst_case_ms": 0.548546328125,
+          "max_usb_round_trip_ms": 1.163149,
+          "max_dw40_read_bracket_us": 28.0,
+          "max_asymmetric_sample_interval_ms": 0.85246,
+          "max_asymmetric_sample_interval_all_valid_ms": 0.985095
+        },
+        "during": {
+          "training_samples": 8,
+          "heldout_samples": 1,
+          "heldout_rms_ms": 0.02475521875,
+          "heldout_max_abs_midpoint_error_ms": 0.02475521875,
+          "heldout_bounded_worst_case_ms": 0.55539921875,
+          "max_usb_round_trip_ms": 140.004206,
+          "max_dw40_read_bracket_us": 54.0,
+          "max_asymmetric_sample_interval_ms": 1.061288,
+          "max_asymmetric_sample_interval_all_valid_ms": 1.950942
+        },
+        "after": {
+          "training_samples": 5,
+          "heldout_samples": 1,
+          "heldout_rms_ms": 0.104981609375,
+          "heldout_max_abs_midpoint_error_ms": 0.104981609375,
+          "heldout_bounded_worst_case_ms": 0.620139609375,
+          "max_usb_round_trip_ms": 2.036309,
+          "max_dw40_read_bracket_us": 28.0,
+          "max_asymmetric_sample_interval_ms": 1.030316,
+          "max_asymmetric_sample_interval_all_valid_ms": 1.122852
+        }
+      },
+      "pass_2ms_rms_each_phase": true,
+      "pass_2ms_bounded_worst_case_each_phase": true
+    },
+    "B": {
+      "mean_x": 634622626789.0526,
+      "mean_ns": 106745193934308.3,
+      "slope_ns_per_tick": 0.015649129093737866,
+      "ppm_vs_nominal": -58.20881997531391,
+      "samples": 19,
+      "training_rms_ms": 0.8798956025821458,
+      "heldout_rms_ms": 0.34202108302941125,
+      "heldout_bounded_worst_case_ms": 0.935308234375,
+      "all_valid_bounded_worst_case_ms": 7.616723390625,
+      "heldout_by_phase": {
+        "before": {
+          "training_samples": 5,
+          "heldout_samples": 1,
+          "heldout_rms_ms": 0.503251734375,
+          "heldout_max_abs_midpoint_error_ms": 0.503251734375,
+          "heldout_bounded_worst_case_ms": 0.935308234375,
+          "max_usb_round_trip_ms": 1.332644,
+          "max_dw40_read_bracket_us": 28.0,
+          "max_asymmetric_sample_interval_ms": 0.864113,
+          "max_asymmetric_sample_interval_all_valid_ms": 1.027787
+        },
+        "during": {
+          "training_samples": 9,
+          "heldout_samples": 2,
+          "heldout_rms_ms": 0.3091081665374946,
+          "heldout_max_abs_midpoint_error_ms": 0.37215340625,
+          "heldout_bounded_worst_case_ms": 0.90341640625,
+          "max_usb_round_trip_ms": 158.5497,
+          "max_dw40_read_bracket_us": 58.0,
+          "max_asymmetric_sample_interval_ms": 1.069338,
+          "max_asymmetric_sample_interval_all_valid_ms": 8.573481
+        },
+        "after": {
+          "training_samples": 5,
+          "heldout_samples": 1,
+          "heldout_rms_ms": 0.15347853125,
+          "heldout_max_abs_midpoint_error_ms": 0.15347853125,
+          "heldout_bounded_worst_case_ms": 0.60073103125,
+          "max_usb_round_trip_ms": 1.862536,
+          "max_dw40_read_bracket_us": 28.0,
+          "max_asymmetric_sample_interval_ms": 0.894505,
+          "max_asymmetric_sample_interval_all_valid_ms": 1.993014
+        }
+      },
+      "pass_2ms_rms_each_phase": true,
+      "pass_2ms_bounded_worst_case_each_phase": true
+    }
+  },
+  "ros_clock": {
+    "clock_domain": "ROS_TIME_SYSTEM_WALL",
+    "topics": {
+      "/odom": {
+        "samples": 5,
+        "header_to_ros_callback_lag_min_ms": 8.07472,
+        "header_to_ros_callback_lag_max_ms": 17.347171,
+        "ros_clock_to_pi_realtime_bracket_bound_max_ms": 0.07895,
+        "ros_clock_offset_midpoint_span_ms": 0.00896
+      },
+      "/imu": {
+        "samples": 5,
+        "header_to_ros_callback_lag_min_ms": 4.462245,
+        "header_to_ros_callback_lag_max_ms": 14.17175,
+        "ros_clock_to_pi_realtime_bracket_bound_max_ms": 0.08555,
+        "ros_clock_offset_midpoint_span_ms": 0.01024
+      }
+    },
+    "pi_monotonic_to_realtime_offset_span_ms": 0.001536,
+    "max_pi_clock_read_half_bracket_ms": 0.0021205,
+    "observed_mono_to_realtime_mapping_bound_ms": 0.0036565,
+    "header_lag_is_reported_separately_not_added_to_clock_coordinate_error": true,
+    "note": "ROS clock evidence validates clock coordinate; header-to-callback lag is message age, not RF propagation."
+  },
+  "usb_ros_uncertainty": {
+    "tag_usb_heldout_bounded_worst_case_ms_max": 0.935308234375,
+    "ros_monotonic_to_system_wall_observed_bound_ms": 0.0036565,
+    "usb_and_ros_combined_wall_offset_envelope_ms": 0.165569,
+    "sum_bound_ms": 1.100877234375,
+    "sum_bound_all_valid_samples_ms": 7.782292390625,
+    "under_2ms": true
+  },
+  "rf_pair_audit": {
+    "capture_audit_pass": true,
+    "capture_audit_problems": [],
+    "capture_transactions": 72,
+    "exact_full_anchor_poll_frame_matches": 72,
+    "tag_A_rx_observations": 72,
+    "tag_B_rx_observations": 72,
+    "decoder_stats": {
+      "anchor": {
+        "skipped_bytes": 0,
+        "crc_errors": 0,
+        "schema_errors": 0,
+        "sequence_gap_events": 0,
+        "trailing_bytes": 0
+      },
+      "tag": {
+        "skipped_bytes": 934,
+        "crc_errors": 0,
+        "schema_errors": 0,
+        "sequence_gap_events": 0,
+        "trailing_bytes": 0
+      }
+    },
+    "anchor_clock_bridge": {
+      "A": {
+        "matched_frames": 72,
+        "training_transactions": 58,
+        "heldout_transactions": 14,
+        "heldout_rms_ms": 5.780337011644906e-05,
+        "heldout_max_abs_residual_ms": 0.000133859375,
+        "interpretation": "anchor TX mapped to tag RX Pi time; constant RF propagation and RX event delay remain in offset",
+        "absolute_tx_offset_certified": false
+      },
+      "B": {
+        "matched_frames": 72,
+        "training_transactions": 58,
+        "heldout_transactions": 14,
+        "heldout_rms_ms": 0.00017458424715326886,
+        "heldout_max_abs_residual_ms": 0.00029115625,
+        "interpretation": "anchor TX mapped to tag RX Pi time; constant RF propagation and RX event delay remain in offset",
+        "absolute_tx_offset_certified": false
+      }
+    },
+    "propagation_upper_bound_ns": null,
+    "absolute_anchor_tx_to_ros_alignment": "HOLD_PROPAGATION_BOUND_UNAVAILABLE"
+  },
+  "claims": {
+    "tag_A_B_sys_time_to_pi_clock": "HELDOUT_VALIDATED",
+    "ros_clock_domain": "SYSTEM_WALL_VERIFIED_BY_INPUT_PROOF",
+    "anchor_tx_absolute_time": "HOLD_NO_DEFENSIBLE_PROPAGATION_BOUND",
+    "same_event_rf_match": "FULL_FRAME_IDENTITY_CONFIRMED",
+    "absolute_range_accuracy": "NOT_ESTABLISHED"
+  },
+  "input_sha256": {
+    "anchor.rfb8": "271bce6330bd54ec618110d6606f646af55cda5466d0c841fb15b060ff53056f",
+    "tag.rfb8": "daffd0ac6f42b04ad4745b9e19559587cb8b2c203b5b2ee065d46dd4d64cb07b",
+    "anchor.jsonl": "8c11c2a50fff6ef54088e52f598bf6832eb5a77ca6c72274f37f00447a811e68",
+    "tag.jsonl": "843b49878a253cb5526ebdc99f9a9bf8aacd435fa11dd13c300c93eed45e56d6",
+    "tag.uart": "d963e2899d47c037d41e3b1934d3a863a5a9f2e8a8578a616ad1ac7cf0913baa",
+    "capture_receipt.json": "a3b5537d749104f4b6c3d795106d4306fa2aff22d23ab0be990d96fefe5f1955",
+    "sync_markers.jsonl": "d7f081a73ac8bd743cc481eac6e928a23d4ca6a39718a7c67086f44c58bcb421",
+    "ros_clock_check.json": "6bca0f0ca6746d0eddc4c1b06823f8b7f80894c45d413fed5bff3a5e0ad41407",
+    "ros_rf_time_check.json": "37ee6f72473affc836d3c176e242eae0c5eed83ab861bae98fd5d8581fd0d3ae"
+  }
+}

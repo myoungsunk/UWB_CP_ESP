@@ -39,6 +39,14 @@ struct Out {
  uint8_t index=255;
  bool fragmented=false;
  char text[768]{};
+#if !DUAL8_ANCHOR
+ struct {
+  uint32_t marker=0,boot=0,session=0,txn=0;
+  uint64_t rx=0,before=0,after=0,ticks=0;
+  uint8_t radio=0;
+  bool active=false;
+ } sync;
+#endif
 };
 static ReplaySlot cache[POOL]{};
 static portMUX_TYPE replayMux=portMUX_INITIALIZER_UNLOCKED;
@@ -160,6 +168,24 @@ static WireResult wireAt(uint32_t sequence,uint8_t kind,const char*json,size_t s
 static WireResult wire(uint8_t kind,const char*json,size_t size,const uint8_t*raw,size_t nraw,bool fragmented){
  return wireAt(recordSequence++,kind,json,size,raw,nraw,fragmented);
 }
+#if !DUAL8_ANCHOR
+static WireResult sendSyncTiming(uint32_t sequence,uint32_t marker,uint64_t dispatch){
+ // Complete short USB-serial packets, with independent CRCs. The diagnostic
+ // token is only accepted with the corresponding full RFB8 marker.
+ uint8_t token[3*32]{};
+ memcpy(token,"S8T1",4);
+ putLE(token+4,sequence,4);
+ putLE(token+8,marker,4);
+ putLE(token+12,dispatch,8);
+ putLE(token+28,crcStep(0xffffffff,token,28)^0xffffffff,4);
+ memcpy(token+32,token,32);
+ memcpy(token+64,token,32);
+ UartTx uart;
+ BoundedWire<UartTx> output(uart,UART_FRAME_US);
+ output.send(token,sizeof token);
+ return output.finish();
+}
+#endif
 static WireResult writeRecord(Record& r,char* json,uint32_t sequence){
  size_t n=0;
  if(!serializeRecord(r,json,JSON_MAX+1,n))return WireResult::Encoding;
@@ -248,6 +274,22 @@ static void writer(void*){
   serviceReplay(json);
   if(!queued)continue;
   if(o.index==255){
+#if !DUAL8_ANCHOR
+   if(o.sync.marker){
+    const auto& m=o.sync;
+    // Take the lower bound on first-byte dispatch after previous records/replay.
+    // Formatting and serial/FEC delay stay inside the host timing interval.
+    const uint64_t tx=UartTx::now();
+    if(o.fragmented&&!uartRecoveryRequired&&sendSyncTiming(recordSequence,m.marker,tx)!=WireResult::Ok)
+     uartRecoveryRequired=true;
+    const int n=snprintf(o.text,sizeof o.text,
+      "{\"event\":\"SYNC_MARK\",\"role\":\"tag\",\"m\":%lu,\"r\":%u,\"b\":%lu,\"s\":%lu,\"d\":%llu,\"p\":%llu,\"q\":%llu,\"i\":%llu,\"o\":%llu,\"n\":%lu,\"a\":%s}",
+      (unsigned long)m.marker,unsigned(m.radio),(unsigned long)m.boot,(unsigned long)m.session,
+      (unsigned long long)m.ticks,(unsigned long long)m.before,(unsigned long long)m.after,
+      (unsigned long long)m.rx,(unsigned long long)tx,(unsigned long)m.txn,m.active?"true":"false");
+    if(n<0||n+24>int(UART_FRAGMENT_BYTES)){++drops;--pending;continue;}
+   }
+#endif
    if(wire(1,o.text,strlen(o.text),nullptr,0,o.fragmented)!=WireResult::Ok)++drops;
   }else{
    const uint8_t i=o.index;Record& r=recordAt(i);
@@ -334,7 +376,7 @@ static void serviceDrain(){
  drainClean=quiet&&!sessionFailures();
  emitDrained(request,drainClean,quiet?(drainClean?"OK":"TRANSPORT_FAILURE"):"TIMEOUT");
 }
-static void hello(uint32_t request=0){emit("{\"event\":\"HELLO\",\"role\":\"%s\",\"firmware\":\"%s\",\"mode\":8,\"wire\":\"RFB8\",\"record_replay\":1,\"drain_protocol\":1,\"silent_baud\":1,\"clock_trace\":%u,\"session\":%lu,\"hello_request\":%lu,\"record_retransmissions\":%lu,\"hardware_profile\":\"%s\",\"hw_ok\":%s,\"fault_latched\":%s,\"boot\":%lu,\"config_id\":%lu,\"stage\":%u,\"period_us\":%lu,\"baud\":%lu,\"active\":%s,\"wifi_ota\":false,\"cal_default_is_uncalibrated\":true,\"drops\":%lu,\"sent\":%lu,\"period_miss\":%lu,\"writer_max_us\":%lu,\"queue_pool\":%u,\"queue_ack_queued\":%u,\"queue_ack_retired\":%u,\"queue_peak_awaiting_ack\":%u}",role(),firmwareId(DUAL8_ANCHOR),DUAL8_ANCHOR?0U:1U,(unsigned long)session,(unsigned long)request,(unsigned long)retransmissions.load(),DUAL8_ANCHOR?"esp32-dw1000-anchor-21-22-5":"esp32-dw1000-tag-ab-21-22-17-25-26-27",hwOk?"true":"false",port.faulted()?"true":"false",(unsigned long)boot,(unsigned long)configId(config),config.stage,(unsigned long)config.period_us,(unsigned long)config.baud,active?"true":"false",(unsigned long)drops.load(),(unsigned long)sent.load(),(unsigned long)periodMiss,(unsigned long)writerMaxUs.load(),POOL,ackQueued.load(),ackRetired.load(),peakAwaitingAck.load());}
+static void hello(uint32_t request=0){emit("{\"event\":\"HELLO\",\"role\":\"%s\",\"firmware\":\"%s\",\"mode\":8,\"wire\":\"RFB8\",\"record_replay\":1,\"drain_protocol\":1,\"silent_baud\":1,\"clock_trace\":%u,\"sync_mark_protocol\":%u,\"session\":%lu,\"hello_request\":%lu,\"record_retransmissions\":%lu,\"hardware_profile\":\"%s\",\"hw_ok\":%s,\"fault_latched\":%s,\"boot\":%lu,\"config_id\":%lu,\"stage\":%u,\"period_us\":%lu,\"baud\":%lu,\"active\":%s,\"wifi_ota\":false,\"cal_default_is_uncalibrated\":true,\"drops\":%lu,\"sent\":%lu,\"period_miss\":%lu,\"writer_max_us\":%lu,\"queue_pool\":%u,\"queue_ack_queued\":%u,\"queue_ack_retired\":%u,\"queue_peak_awaiting_ack\":%u}",role(),firmwareId(DUAL8_ANCHOR),DUAL8_ANCHOR?0U:1U,DUAL8_ANCHOR?0U:2U,(unsigned long)session,(unsigned long)request,(unsigned long)retransmissions.load(),DUAL8_ANCHOR?"esp32-dw1000-anchor-21-22-5":"esp32-dw1000-tag-ab-21-22-17-25-26-27",hwOk?"true":"false",port.faulted()?"true":"false",(unsigned long)boot,(unsigned long)configId(config),config.stage,(unsigned long)config.period_us,(unsigned long)config.baud,active?"true":"false",(unsigned long)drops.load(),(unsigned long)sent.load(),(unsigned long)periodMiss,(unsigned long)writerMaxUs.load(),POOL,ackQueued.load(),ackRetired.load(),peakAwaitingAck.load());}
 static void formatFault(uint8_t radio,char (&out)[256]){
  const auto& f=port.registerFault(radio);
  if(!f.check){strcpy(out,"null");return;}
@@ -405,8 +447,11 @@ struct SyncWindow {
  bool valid=false;
  uint8_t pollRadio=0;
  uint64_t nextPollTicks=0;
+ bool markerQueued=false;
 };
 static SyncWindow syncWindow;
+struct PendingSync { uint32_t marker=0; uint8_t radio=0; uint64_t received=0; };
+static PendingSync pendingSync;
 constexpr uint64_t SYNC_RF_MARGIN_TICKS=30000ULL*638976ULL/10ULL;
 
 static void emitSyncRejection(uint32_t marker,uint8_t radio,const char* reason){
@@ -414,29 +459,64 @@ static void emitSyncRejection(uint32_t marker,uint8_t radio,const char* reason){
       (unsigned long)marker,unsigned(radio),(unsigned long)boot,(unsigned long)session,reason);
 }
 
-static void syncMark(uint32_t marker,uint8_t radio){
- if(!hwOk||port.faulted()){emitSyncRejection(marker,radio,"HARDWARE");return;}
- if(drainRequest||!transportQuiet()){emitSyncRejection(marker,radio,"UART_BUSY");return;}
+static bool trySyncMark(uint32_t marker,uint8_t radio,uint64_t rx,bool timed){
+ if(!hwOk||port.faulted()){emitSyncRejection(marker,radio,"HARDWARE");return true;}
+ if(drainRequest||((!timed||!active)&&!transportQuiet())){
+  if(!timed)emitSyncRejection(marker,radio,"UART_BUSY");
+  return !timed;
+ }
  uint64_t ticks,before,after;
  if(active){
-  if(config.stage!=6||config.baud!=2000000||!syncWindow.valid){
-   emitSyncRejection(marker,radio,"NO_SAFE_RF_GAP");return;
+  // SPI sampling on the RF loop does not require the UART writer to be idle.
+  // Limit the extra queued output to one marker per RF gap and reserve slots
+  // for measurement/control traffic. The USB bracket includes writer delay.
+  if(config.stage!=6||config.baud!=2000000){
+   emitSyncRejection(marker,radio,timed?"CONFIG":"NO_SAFE_RF_GAP");return true;
   }
-  if(!port.readSyncClock(syncWindow.pollRadio,ticks,before,after)||
-     signed40(syncWindow.nextPollTicks,ticks)<int64_t(SYNC_RF_MARGIN_TICKS)){
-   emitSyncRejection(marker,radio,"NO_SAFE_RF_GAP");return;
+  if(!syncWindow.valid||(timed&&(syncWindow.markerQueued||uxQueueSpacesAvailable(outQ)<3))){
+   if(!timed)emitSyncRejection(marker,radio,"NO_SAFE_RF_GAP");
+   return !timed;
+  }
+  if(!port.readSyncClock(syncWindow.pollRadio,ticks,before,after)){
+   emitSyncRejection(marker,radio,timed?"SYS_TIME_READBACK":"NO_SAFE_RF_GAP");return true;
+  }
+  if(signed40(syncWindow.nextPollTicks,ticks)<int64_t(SYNC_RF_MARGIN_TICKS)){
+   // Sample only when the next RF exchange has completed and re-armed.
+   if(timed)syncWindow.valid=false;
+   else emitSyncRejection(marker,radio,"NO_SAFE_RF_GAP");
+   return !timed;
   }
  }
  if(!port.readSyncClock(radio,ticks,before,after)){
-  emitSyncRejection(marker,radio,"SYS_TIME_READBACK");return;
+  emitSyncRejection(marker,radio,"SYS_TIME_READBACK");return true;
  }
- emit("{\"event\":\"SYNC_MARK\",\"role\":\"tag\",\"marker\":%lu,\"radio\":%u,\"boot\":%lu,\"session\":%lu,\"sys_time\":%llu,\"esp_before_us\":%llu,\"esp_after_us\":%llu,\"txn\":%lu,\"active\":%s}",
-      (unsigned long)marker,unsigned(radio),(unsigned long)boot,(unsigned long)session,
-      (unsigned long long)ticks,(unsigned long long)before,(unsigned long long)after,
-      (unsigned long)txn,active?"true":"false");
+ if(!timed){
+  emit("{\"event\":\"SYNC_MARK\",\"role\":\"tag\",\"marker\":%lu,\"radio\":%u,\"boot\":%lu,\"session\":%lu,\"sys_time\":%llu,\"esp_before_us\":%llu,\"esp_after_us\":%llu,\"txn\":%lu,\"active\":%s}",
+       (unsigned long)marker,unsigned(radio),(unsigned long)boot,(unsigned long)session,
+       (unsigned long long)ticks,(unsigned long long)before,(unsigned long long)after,
+       (unsigned long)txn,active?"true":"false");
+  return true;
+ }
+ if(active)syncWindow.markerQueued=true;
+ Out o;
+ o.fragmented=config.stage==6&&config.baud==2000000;
+ o.sync={marker,boot,session,txn,rx,before,after,ticks,radio,active};
+ ++pending;
+ if(xQueueSend(outQ,&o,0)!=pdTRUE){--pending;++drops;}
+ return true;
+}
+static void serviceSyncMark(){
+ if(!pendingSync.marker)return;
+ if(!active&&pendingSync.received){
+  emitSyncRejection(pendingSync.marker,pendingSync.radio,"ACTIVE_WINDOW_ENDED");
+  pendingSync={};
+  return;
+ }
+ if(trySyncMark(pendingSync.marker,pendingSync.radio,pendingSync.received,true))pendingSync={};
 }
 #endif
-static void command(char*line){
+static void command(char*line,uint64_t rx){
+ (void)rx;
  char*save=nullptr;char*w[9]{};unsigned n=0;for(char*p=strtok_r(line," \t\r",&save);p;p=strtok_r(nullptr," \t\r",&save)){if(n==9){emit("{\"event\":\"ERROR\",\"reason\":\"TOO_MANY_TOKENS\"}");return;}w[n++]=p;}if(!n)return;
  if(!strcmp(w[0],"REC_ACK")||!strcmp(w[0],"REC_NACK")){
   uint32_t b,s,seq;
@@ -469,14 +549,21 @@ static void command(char*line){
   else emit("{\"event\":\"ERROR\",\"reason\":\"BAD_STOP_REQUEST\"}");
   return;
  }
- if(!strcmp(w[0],"HELP")){emit("{\"event\":\"HELP\",\"commands\":\"HELLO; SELFTEST; SET STAGE|PERIOD_US|CIR_HZ|VERIFY_CIR value; BAUD 921600|2000000; ANT radio tx rx cal_id sigma_m; START session count; STOP [request]; DRAIN session boot request; RESET%s\"}",DUAL8_ANCHOR?"":"; DEVID 0|1; PLLSTEP radio index; CLOCKTRACE radio offset; SYNC_MARK marker A|B");return;}
+ if(!strcmp(w[0],"HELP")){emit("{\"event\":\"HELP\",\"commands\":\"HELLO; SELFTEST; SET STAGE|PERIOD_US|CIR_HZ|VERIFY_CIR value; BAUD 921600|2000000; ANT radio tx rx cal_id sigma_m; START session count; STOP [request]; DRAIN session boot request; RESET%s\"}",DUAL8_ANCHOR?"":"; DEVID 0|1; PLLSTEP radio index; CLOCKTRACE radio offset; SYNC_MARK|SYNC_MARK2 marker A|B");return;}
 #if !DUAL8_ANCHOR
- if(!strcmp(w[0],"SYNC_MARK")){
+ if(!strcmp(w[0],"SYNC_MARK")||!strcmp(w[0],"SYNC_MARK2")){
   uint32_t marker=0;
   if(n!=3||!number(w[1],marker)||!marker||(strcmp(w[2],"A")&&strcmp(w[2],"B"))){
    emitSyncRejection(marker,255,"BAD_ARGUMENT");return;
   }
-  syncMark(marker,uint8_t(w[2][0]=='B'));return;
+  const uint8_t radio=uint8_t(w[2][0]=='B');
+  const bool timed=!strcmp(w[0],"SYNC_MARK2");
+  if(pendingSync.marker){emitSyncRejection(marker,radio,"MARKER_PENDING");return;}
+  if(!trySyncMark(marker,radio,rx,timed)){
+   if(active)pendingSync={marker,radio,rx};
+   else emitSyncRejection(marker,radio,"UART_BUSY");
+  }
+  return;
  }
 #endif
  if(active){emit("{\"event\":\"ERROR\",\"reason\":\"STOP_REQUIRED\"}");return;}
@@ -651,19 +738,55 @@ static void command(char*line){
  }
  emit("{\"event\":\"ERROR\",\"reason\":\"UNKNOWN_COMMAND\"}");
 }
+#if !DUAL8_ANCHOR
+struct CommandLine {
+ char text[192]{};
+ uint64_t rx=0;
+ bool overflow=false;
+};
+static QueueHandle_t commandQ=nullptr;
+static std::atomic<bool> commandOverflow{false};
+static void receiveCommands(void*){
+ CommandLine line;
+ size_t n=0;
+ for(;;){
+  uint8_t c;
+  if(uart_read_bytes(UART_NUM_0,&c,1,pdMS_TO_TICKS(10))!=1)continue;
+  do{
+   if(c=='\n'){
+    line.rx=UartTx::now();
+    line.text[n]=0;
+    if(xQueueSend(commandQ,&line,0)!=pdTRUE)commandOverflow.store(true);
+    n=0;line.overflow=false;
+   }else if(c!='\r'){
+    if(n+1<sizeof line.text)line.text[n++]=char(c);else line.overflow=true;
+   }
+  }while(uart_read_bytes(UART_NUM_0,&c,1,0)==1);
+ }
+}
+#endif
 static void service(){
+#if !DUAL8_ANCHOR
+ if(commandOverflow.exchange(false)){++drops;emit("{\"event\":\"ERROR\",\"reason\":\"COMMAND_QUEUE_FULL\"}");}
+ CommandLine line;
+ for(unsigned i=0;i<12&&xQueueReceive(commandQ,&line,0)==pdTRUE;++i){
+  if(line.overflow)emit("{\"event\":\"ERROR\",\"reason\":\"COMMAND_TOO_LONG\"}");
+  else command(line.text,line.rx);
+ }
+#else
  static char b[192];static size_t n=0;static bool overflow=false;
  uint8_t incoming[192];
  const int count=uart_read_bytes(UART_NUM_0,incoming,sizeof incoming,0);
  for(int i=0;i<count;++i){
   const char c=char(incoming[i]);
   if(c=='\n'){
-   if(!overflow){b[n]=0;command(b);}else emit("{\"event\":\"ERROR\",\"reason\":\"COMMAND_TOO_LONG\"}");
+   if(!overflow){b[n]=0;command(b,0);}else emit("{\"event\":\"ERROR\",\"reason\":\"COMMAND_TOO_LONG\"}");
    n=0;overflow=false;
   }else if(c!='\r'){
    if(n+1<sizeof b)b[n++]=c;else overflow=true;
   }
  }
+#endif
 }
 static void setup(){
  Serial.setRxBufferSize(2048);Serial.setTxBufferSize(0);Serial.begin(config.baud);delay(300);
@@ -686,6 +809,12 @@ static void setup(){
 #endif
  for(uint8_t i=0;i<POOL;++i)xQueueSend(freeQ,&i,0);
  if(xTaskCreatePinnedToCore(writer,"dual8_writer",8192,nullptr,1,nullptr,0)!=pdPASS){Serial.println("FATAL_WRITER");while(true)delay(1000);}
+#if !DUAL8_ANCHOR
+ commandQ=xQueueCreate(12,sizeof(CommandLine));
+ if(!commandQ||xTaskCreatePinnedToCore(receiveCommands,"dual8_uart_rx",2048,nullptr,3,nullptr,0)!=pdPASS){
+  Serial.println("FATAL_COMMAND_READER");while(true)delay(1000);
+ }
+#endif
  Config desired=config;
  profileStatus=profileLoad(desired);
  if(profileStatus==ProfileStatus::Valid){
@@ -696,7 +825,11 @@ static void setup(){
  boot=esp_random();if(!boot)boot=1;port.configure(config);hwOk=port.initialize();hello();emitAntennaInit("boot");
 }
 static void loop(){
- service();serviceDrain();if(!active){delay(1);return;}
+ service();serviceDrain();
+#if !DUAL8_ANCHOR
+ serviceSyncMark();
+#endif
+ if(!active){delay(1);return;}
  if(port.nowUs()>runExpire){
 #if DUAL8_ANCHOR
   emit("{\"event\":\"SESSION_DEADLINE\"}");

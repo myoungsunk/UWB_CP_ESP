@@ -23,12 +23,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Install pinned host test dependencies
+        run: python -m pip install numpy==2.2.4 pyserial==3.5
       - name: Operational protocol and adverse-path tests
         run: python -m unittest discover -s UWB_MODE8_STAGE6_P2_REPEAT_HANDOFF_20261112/operational/tests -p 'test_*.py' -v
       - name: P2 fresh retry and recorded transaction 24 replay
+        run: python UWB_MODE8_STAGE6_P2_REPEAT_HANDOFF_20261112/firmware/anchor_p2_repeat/tools/test_operational_p2_fresh_retry.py -v
+      - name: Verify G12 raw captures and replay stationary timing and virtual motion
         run: |
-          python -m pip install numpy==2.2.4 pyserial==3.5
-          python UWB_MODE8_STAGE6_P2_REPEAT_HANDOFF_20261112/firmware/anchor_p2_repeat/tools/test_operational_p2_fresh_retry.py -v
+          cd UWB_MODE8_STAGE6_P2_REPEAT_HANDOFF_20261112/operational
+          evidence=evidence/g12_20261115
+          (cd "$evidence" && sha256sum -c SHA256SUMS)
+          replay=$(mktemp -d)
+          python host/verify_sync.py --sync-markers "$evidence/pi/sync_markers.jsonl" \
+            --capture-dir "$evidence/rf_strict_01" --ros-clock-check "$evidence/ros_clock_strict_01.json" \
+            --ros-rf-check "$evidence/ros_rf_strict_01.json" --usb-read-clock "$evidence/pi/usb_reads.csv" \
+            --out "$replay/verdict.json" > "$replay/stdout.json"
+          python host/g12_virtual_motion.py --capture "$evidence/rf_strict_01" \
+            --verdict "$replay/verdict.json" --ros-csv "$evidence/ros_strict_01/ros_csv" --out "$replay/virtual"
+          cmp "$evidence/virtual_motion_verified/virtual_rf_join.csv" "$replay/virtual/virtual_rf_join.csv"
       - name: Tag PLL calibration and clock-history regression
         run: |
           cd UWB_MODE8_STAGE6_P2_REPEAT_HANDOFF_20261112/firmware/tag_p2_repeat
