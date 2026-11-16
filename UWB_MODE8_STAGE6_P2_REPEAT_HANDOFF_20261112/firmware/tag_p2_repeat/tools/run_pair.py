@@ -31,6 +31,8 @@ DURABLE_GROUP_NORMAL_RECORDS = 3
 DURABLE_GROUP_MAX_RECORDS = 5
 DURABLE_GROUP_WAIT_NS = 220_000_000
 BOOT_PREAMBLE_MAX_BYTES = 4096
+CLKPLL_LL = 1 << 25
+RFPLL_LL = 1 << 24
 
 
 @dataclass
@@ -181,6 +183,123 @@ def fresh_hello(link, identity, session, *, baud, period_us=None):
         and m.get("baud") == baud and (period_us is None or m.get("period_us") == period_us)),
         STOP_ACK_TIMEOUT_S, check_faults=False)
     return {"request": request, "hello": proof}
+
+
+def recoverable_tag_clock_fault(receipt, shutdown):
+    """Accept only a live tag CLKPLL_LL and paired, sealed shutdown of that session."""
+    fault = receipt.get("hardware_fault", {})
+    if fault.get("role") != "tag" or set(shutdown) != {"tag", "anchor"}:
+        return None
+    session = receipt["session"]
+    for role, state in shutdown.items():
+        if not state.get("host_sealed") or state.get("session") != session:
+            return None
+        stopped = state["stopped"]
+        if role == "anchor" and any(stopped.get(key) for key in ("fault_a", "fault_b")):
+            return None
+    event = fault["event"]
+    tag = shutdown["tag"]["stopped"]
+    if (event.get("event"), event.get("session"), event.get("boot")) != (
+            "HARDWARE_FAULT_LATCHED", session, tag["boot"]):
+        return None
+    radios = [(key, event[key]) for key in ("fault_a", "fault_b") if event.get(key) is not None]
+    if len(radios) != 1 or any(event.get(key) != tag.get(key) for key in ("fault_a", "fault_b")):
+        return None
+    key, sample = radios[0]
+    if not isinstance(sample, dict):
+        return None
+    txn = sample.get("txn")
+    if (type(txn) is not int or not 0 <= txn < receipt["requested_count"]
+            or event.get("next_txn") != txn + 1
+            or (sample.get("reg"), sample.get("offset"), sample.get("bytes")) != (0x0F, -1, 5)):
+        return None
+    readings = (sample.get(key) for key in ("first", "reread", "reread_2mhz"))
+    if any(type(value) is not int or not 0 <= value < (1 << 40) - 1
+           or value & (CLKPLL_LL | RFPLL_LL) != CLKPLL_LL for value in readings):
+        return None
+    return {"radio": "A" if key == "fault_a" else "B", "txn": txn, "register": sample}
+
+
+def reset_drained_tag(link, identity, session, event):
+    """Reset once on the existing serial connection and requalify both radios."""
+    with link.condition:
+        for row in list(link.events):
+            if row == event or row.get("event") == "HELLO":
+                link.events.remove(row)
+    baud = link.serial.baudrate
+    reset_hello = send_while_drained(link, "RESET", lambda m: (
+        m.get("event") == "HELLO" and m.get("hello_request") == 0
+        and (m.get("role"), m.get("firmware"), m.get("boot"), m.get("session"), m.get("baud"))
+        == ("tag", identity["firmware"], identity["boot"], session, baud)))
+    if (reset_hello.get("hw_ok"), reset_hello.get("fault_latched"), reset_hello.get("active")) != (
+            True, False, False):
+        raise RuntimeError("Tag PLL recovery RESET did not restore hardware readiness")
+    hello = fresh_hello(link, identity, session, baud=baud)
+    link.send("SELFTEST")
+    test = link.wait(lambda m: m.get("event") == "SELFTEST" and m.get("role") == "tag")
+    if test.get("pass") is not True or (test.get("dev_a"), test.get("dev_b")) != (0xDECA0130, 0xDECA0130):
+        raise RuntimeError("Tag PLL recovery SELFTEST failed")
+    calibration = verify_pll_calibration(link, identity["boot"])
+    if any(row.get("trigger") != "reset" for row in calibration):
+        raise RuntimeError("Tag PLL recovery lacks fresh calibration evidence")
+    return {"reset_hello": reset_hello, "hello_proof": hello, "selftest": test,
+            "pll_calibration": calibration}
+
+
+def capture_with_pll_recovery(args, profile):
+    """Keep every session intact and resume remaining slots after a proven recovery."""
+    if (args.stage, args.baud) != (6, 2000000) or args.rf_remeasure_limit:
+        raise ValueError("Tag PLL recovery requires Stage 6 at 2 Mbps with RF remeasurement disabled")
+    args.out.mkdir(parents=True, exist_ok=False)
+    remaining = args.count
+    limit = args.tag_pll_recovery_limit
+    result = {"requested_count": args.count, "recovery_limit": limit, "remaining_slots": remaining,
+              "pass": False, "completed_after_recovery": False, "segments": []}
+    segments = result["segments"]
+    sessions = set()
+    while remaining:
+        session = secrets.randbelow(0xffffffff) + 1
+        while session in sessions:
+            session = secrets.randbelow(0xffffffff) + 1
+        sessions.add(session)
+        attempt = copy(args)
+        attempt.out = args.out / f"segment_{len(segments) + 1:02d}"
+        attempt.count = remaining
+        if segments:
+            attempt.tag_initial_baud = attempt.anchor_initial_baud = 921600
+        captured = capture(attempt, profile, session=session, reset_on_tag_clkpll=limit > 0)
+        recovery = captured.get("tag_pll_recovery")
+        segment = {"session": session, "receipt": f"{attempt.out.name}/capture_receipt.json",
+                   "requested_count": remaining, "pass": captured["pass"],
+                   "error": captured.get("error"), "recovery": recovery,
+                   "records": {role: captured.get(f"{role}_capture", {}).get("records", 0)
+                               for role in ("anchor", "tag")},
+                   "common_axis_and_power": captured.get("stage6", {}).get("common_axis_and_power", {})}
+        segments.append(segment)
+        resumed = (recovery is not None and recovery.get("pass") is True
+                   and captured["shutdown"]["pass"] is True
+                   and all(f"{role}.rfb8" in captured.get("file_sha256", {})
+                           for role in ("tag", "anchor")))
+        if captured["pass"]:
+            remaining = 0
+            result["pass"] = len(segments) == 1
+            result["completed_after_recovery"] = len(segments) > 1
+        elif resumed:
+            # The failed slot and any later in-flight records remain in the original session.
+            remaining -= recovery["fault"]["txn"] + 1
+            limit -= 1
+        result["remaining_slots"] = remaining
+        receipt = args.out / "pll_recovery_receipt.json"
+        temporary = receipt.with_suffix(".tmp")
+        with temporary.open("x", encoding="utf-8") as output:
+            json.dump(result, output, indent=2)
+            output.write("\n")
+            output.flush()
+            os.fsync(output.fileno())
+        temporary.replace(receipt)
+        if not resumed:
+            break
+    return result
 
 
 
@@ -905,6 +1024,8 @@ def main() -> int:
                    help="Require SYSSTAT-1 boot proof and runtime trace for both tag radios")
     p.add_argument("--durable-tag-ack", action="store_true",
                    help="ACK tag records after bounded batch fsync")
+    p.add_argument("--tag-pll-recovery-limit", type=int, choices=range(4), default=0,
+                   help="Stage 6 at 2 Mbps: reset a drained tag after CLKPLL_LL and resume in a new session")
     args = p.parse_args()
     if args.require_tag_clock_evidence and args.stage != 6:
         p.error("--require-tag-clock-evidence requires Stage 6")
@@ -914,11 +1035,14 @@ def main() -> int:
         p.error("anchor and tag require different serial ports")
     if args.rf_remeasure_limit and args.stage != 6:
         p.error("RF remeasurement requires Stage 6")
+    if args.tag_pll_recovery_limit and ((args.stage, args.baud) != (6, 2000000) or args.rf_remeasure_limit):
+        p.error("--tag-pll-recovery-limit requires Stage 6 at 2 Mbps and no RF remeasurement")
     try:
         profile = load_profile(args.calibration_profile) if args.calibration_profile else None
     except (ValueError, OSError) as exc:
         p.error(str(exc))
-    receipt = capture(args, profile)
+    runner = capture_with_pll_recovery if args.tag_pll_recovery_limit else capture
+    receipt = runner(args, profile)
     print(json.dumps(receipt, indent=2, ensure_ascii=False))
     return 0 if receipt["pass"] else 2
 
@@ -943,11 +1067,12 @@ def stage6_grids(directory, session, anchors):
     return counts
 
 
-def capture(args, profile):
+def capture(args, profile, *, session=None, reset_on_tag_clkpll=False):
     args.out.mkdir(parents=True, exist_ok=True)
     if any((args.out/f"{x}.rfb8").exists() for x in ("anchor", "tag")):
         raise FileExistsError("Output directory already contains a capture; choose a new directory")
-    session = secrets.randbelow(0xffffffff)+1
+    if session is None:
+        session = secrets.randbelow(0xffffffff)+1
     strict = args.stage == 6
     require_clock = getattr(args, "require_tag_clock_evidence", False)
     if require_clock and not strict:
@@ -1035,21 +1160,19 @@ def capture(args, profile):
                 and (not strict or (m.get("session"), m.get("boot")) ==
                      (session, receipt[link.name + "_identity"]["boot"]))))
         deadline = time.monotonic()+args.count*args.period_us/1e6+20
-        while anchor.records < args.count:
-            if time.monotonic() > deadline:
-                raise TimeoutError("Run deadline; partial capture preserved")
-            if any(x.exception for x in links):
-                raise RuntimeError("Serial reader failed")
+        while True:
             for link in links:
                 with link.condition:
-                    if any(m.get("event") == "HARDWARE_FAULT_LATCHED" for m in link.events):
-                        raise RuntimeError(f"{link.name}: hardware integrity fault")
-            time.sleep(0.1)
-        while any(link.records < args.count for link in links):
-            if time.monotonic() > deadline + 10:
-                raise TimeoutError('Paired record drain deadline; partial capture preserved')
+                    event = next((m for m in link.events if m.get("event") == "HARDWARE_FAULT_LATCHED"), None)
+                if event is not None:
+                    receipt["hardware_fault"] = {"role": link.name, "event": event}
+                    raise RuntimeError(f"{link.name}: hardware integrity fault")
             if any(x.exception for x in links):
-                raise RuntimeError('Serial reader failed while draining records')
+                raise RuntimeError("Serial reader failed")
+            if all(link.records >= args.count for link in links):
+                break
+            if time.monotonic() > deadline + (10 if anchor.records >= args.count else 0):
+                raise TimeoutError("Run deadline; partial capture preserved")
             time.sleep(0.1)
         time.sleep(0.3)
     except Exception as e:
@@ -1057,6 +1180,7 @@ def capture(args, profile):
     finally:
         request = secrets.randbits(32) or 1
         shutdown = {link.name: {"command_sent": False, "acknowledged": False} for link in links}
+        snapshots = {}
         expected_session = None if 'error' in receipt else session
         for link in links:
             state = shutdown[link.name]
@@ -1068,7 +1192,6 @@ def capture(args, profile):
         for link in links:
             state = shutdown[link.name]
             identity = receipt.get(link.name+"_identity")
-            capture_snapshot = None
             if state['command_sent']:
                 try:
                     ack = link.wait(
@@ -1103,8 +1226,26 @@ def capture(args, profile):
                                 type(drain.get(k)) is not int or drain[k] != 0
                                 for k in ('pending', 'awaiting_ack', 'failures'))):
                         raise RuntimeError(f"{link.name}: firmware did not prove a clean drain: {drain}")
-                    capture_snapshot = link.seal_capture()
+                    snapshots[link.name] = link.seal_capture()
                     state['host_sealed'] = True
+                except Exception as exc:
+                    state['drain_or_restore_error'] = repr(exc)
+        if reset_on_tag_clkpll:
+            try:
+                fault = recoverable_tag_clock_fault(receipt, shutdown)
+                if fault is not None:
+                    recovery = receipt["tag_pll_recovery"] = {"fault": fault, "pass": False}
+                    recovery.update(reset_drained_tag(tag, receipt["tag_identity"], session,
+                                                       receipt["hardware_fault"]["event"]))
+                    recovery["pass"] = True
+            except Exception as exc:
+                receipt.setdefault("tag_pll_recovery", {"pass": False})["error"] = repr(exc)
+        for link in links:
+            state = shutdown[link.name]
+            identity = receipt.get(link.name+"_identity")
+            if state.get("host_sealed"):
+                drain_session = state["session"]
+                try:
                     baud = link.serial.baudrate
                     state['status_proof'] = fresh_hello(link, identity, drain_session, baud=baud)
                     state['status'] = state['status_proof']['hello']
@@ -1131,6 +1272,7 @@ def capture(args, profile):
                 print(f"{link.name}: capture close failed: {exc}", file=sys.stderr, flush=True)
             if not link.thread.is_alive() and not link.writer.is_alive():
                 final = link.stats()
+                capture_snapshot = snapshots.get(link.name)
                 if capture_snapshot is not None:
                     final["transport"] = capture_snapshot["transport"]
                     final["capture_decoder"] = capture_snapshot["capture_decoder"]
