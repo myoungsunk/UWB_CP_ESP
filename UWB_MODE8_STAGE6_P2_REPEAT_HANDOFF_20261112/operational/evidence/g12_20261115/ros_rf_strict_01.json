@@ -1,0 +1,121 @@
+{
+  "stationary_ros_capture_overlaps_rf_host_observations": true,
+  "observed_rf_session": 2290440025,
+  "observed_tag_boot": 1879532748,
+  "observed_rf_records": 72,
+  "rf_host_observation_realtime_ns": [
+    1794672198656105529,
+    1794672212856926045
+  ],
+  "pi_boot_id": "b125b2e9-9d30-441f-b613-731d25a14ad2",
+  "rf_host_observation_monotonic_ns": [
+    108936086090821,
+    108950286911893
+  ],
+  "rf_host_observation_span_s": 14.200821072,
+  "sqlite_integrity": "ok",
+  "time_definition": "First and last valid tag RFB8 packet-batch handoff to the Pi writer, prior to disk persistence. This is a collection overlap check.",
+  "ros_topics": {
+    "/imu": {
+      "count": 2460,
+      "invalid_zero_header": 0,
+      "non_increasing_header": 0,
+      "non_increasing_bag_receive": 0,
+      "max_header_gap_ns": 51548040,
+      "record_realtime": {
+        "first_ns": 1794672176216065620,
+        "last_ns": 1794672299168030280,
+        "overlap_ns": 14200820516,
+        "covers_rf_host_interval": true,
+        "messages_within_rf_host_interval": 284
+      },
+      "header_realtime": {
+        "first_ns": 1794672176214187259,
+        "last_ns": 1794672299163594047,
+        "overlap_ns": 14200820516,
+        "covers_rf_host_interval": true,
+        "messages_within_rf_host_interval": 284
+      },
+      "csv_callback_monotonic": {
+        "first_ns": 108913299116719,
+        "last_ns": 109031600352447,
+        "overlap_ns": 14200821072,
+        "covers_rf_host_interval": true,
+        "messages_within_rf_host_interval": 284
+      },
+      "csv_count": 2367,
+      "csv_non_increasing_header": 0,
+      "frame_ids": {
+        "imu_link": 2460
+      },
+      "motion_observation": {
+        "angular_velocity": {
+          "max_norm": 0.004256799817085266,
+          "nonfinite_samples": 0,
+          "max_displacement_from_first": null
+        },
+        "linear_acceleration": {
+          "max_norm": 10.172482196162797,
+          "nonfinite_samples": 0,
+          "max_displacement_from_first": null
+        }
+      }
+    },
+    "/odom": {
+      "count": 2460,
+      "invalid_zero_header": 0,
+      "non_increasing_header": 0,
+      "non_increasing_bag_receive": 0,
+      "max_header_gap_ns": 51548040,
+      "record_realtime": {
+        "first_ns": 1794672176217144319,
+        "last_ns": 1794672299178968401,
+        "overlap_ns": 14200820516,
+        "covers_rf_host_interval": true,
+        "messages_within_rf_host_interval": 284
+      },
+      "header_realtime": {
+        "first_ns": 1794672176214187259,
+        "last_ns": 1794672299163594047,
+        "overlap_ns": 14200820516,
+        "covers_rf_host_interval": true,
+        "messages_within_rf_host_interval": 284
+      },
+      "csv_callback_monotonic": {
+        "first_ns": 108913312163063,
+        "last_ns": 109031611072588,
+        "overlap_ns": 14200821072,
+        "covers_rf_host_interval": true,
+        "messages_within_rf_host_interval": 284
+      },
+      "csv_count": 2367,
+      "csv_non_increasing_header": 0,
+      "frame_ids": {
+        "odom": 2460
+      },
+      "motion_observation": {
+        "position": {
+          "max_norm": 2.530805131538382e-05,
+          "nonfinite_samples": 0,
+          "max_displacement_from_first": 2.531068636285141e-05
+        },
+        "linear_velocity": {
+          "max_norm": 0.0005077882363973904,
+          "nonfinite_samples": 0,
+          "max_displacement_from_first": null
+        },
+        "angular_velocity": {
+          "max_norm": 0.003928458494696751,
+          "nonfinite_samples": 0,
+          "max_displacement_from_first": null
+        }
+      }
+    }
+  },
+  "real_sync_event_pairs_by_domain": {
+    "anchor": 0,
+    "tagA": 0,
+    "tagB": 0
+  },
+  "dw_clock_to_ros_alignment": "HOLD_NO_COMMON_PHYSICAL_EVENT"
+}

@@ -1,0 +1,720 @@
+{
+  "requested_session": 3906031233,
+  "requested_count": 32,
+  "tag_port": "/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0",
+  "anchor": "192.168.0.49",
+  "status": "SAVED_BOTH_ENDPOINTS",
+  "tag_durable_spool": {
+    "root": "/mnt/experiment/g8_stop05_durable_spool_20261115",
+    "device": 2049,
+    "inode": 680,
+    "capture": "/mnt/experiment/g8_stop05_durable_spool_20261115/tag-3906031233-jwdz1dn2",
+    "mirrored_sha256": {
+      "tag.rfb8": "88d111bb1f5cb334da83a0f5082e58081cb1494cfc81711116b5ce26433b6922",
+      "tag.uart": "357b12773c865531fa039067790f0a8e8fb23c6b7f87c120e9431239012f312b",
+      "tag.jsonl": "66de027f37474e0048521e39c3209fe749126787b476d82771835173c5d62a23"
+    }
+  },
+  "tag_identity": {
+    "event": "HELLO",
+    "role": "tag",
+    "firmware": "D8_TAG_STAGE6_P1_P2_FRESH_20261114",
+    "mode": 8,
+    "wire": "RFB8",
+    "record_replay": 1,
+    "drain_protocol": 1,
+    "silent_baud": 1,
+    "clock_trace": 1,
+    "sync_mark_protocol": 2,
+    "session": 0,
+    "hello_request": 2793933205,
+    "record_retransmissions": 0,
+    "hardware_profile": "esp32-dw1000-tag-ab-21-22-17-25-26-27",
+    "hw_ok": true,
+    "fault_latched": false,
+    "boot": 1363487674,
+    "config_id": 264783985,
+    "stage": 6,
+    "period_us": 200000,
+    "baud": 2000000,
+    "active": false,
+    "wifi_ota": false,
+    "cal_default_is_uncalibrated": true,
+    "drops": 0,
+    "sent": 0,
+    "period_miss": 0,
+    "writer_max_us": 0,
+    "queue_pool": 9,
+    "queue_ack_queued": 0,
+    "queue_ack_retired": 0,
+    "queue_peak_awaiting_ack": 0
+  },
+  "calibration_profile": {
+    "schema": "dual8.calibration.v1",
+    "source": "STOP01 session 2529169908 paired P1 fit at operator-confirmed approximate 0.8 m. Temporary tag-only symmetric antenna delays for this static setup.",
+    "roles": {
+      "anchor": {
+        "hardware_profile": "esp32-dw1000-anchor-21-22-5",
+        "radios": [
+          {
+            "radio": 0,
+            "tx": 16436,
+            "rx": 16436,
+            "id": 0,
+            "sigma_m": null,
+            "quality": "temporary"
+          }
+        ]
+      },
+      "tag": {
+        "hardware_profile": "esp32-dw1000-tag-ab-21-22-17-25-26-27",
+        "radios": [
+          {
+            "radio": 0,
+            "tx": 16144,
+            "rx": 16144,
+            "id": 0,
+            "sigma_m": null,
+            "quality": "temporary"
+          },
+          {
+            "radio": 1,
+            "tx": 15729,
+            "rx": 15729,
+            "id": 0,
+            "sigma_m": null,
+            "quality": "temporary"
+          }
+        ]
+      }
+    },
+    "source_sha256": "635fce5c412b752aa43f92f89db4953b02c56125090d908135ea0c3159a213ec"
+  },
+  "tag_calibration_selftest": {
+    "event": "SELFTEST",
+    "role": "tag",
+    "pass": true,
+    "faults": 0,
+    "dev_a": 3737780528,
+    "dev_b": 3737780528,
+    "ant_a_tx": 16144,
+    "ant_a_rx": 16144,
+    "ant_b_tx": 15729,
+    "ant_b_rx": 15729
+  },
+  "anchor_identity": {
+    "event": "OPS_STATUS",
+    "phase": "IDLE",
+    "boot": 3222889075,
+    "session": 0,
+    "records": 0,
+    "config": 264783985,
+    "wifi": true,
+    "file": false,
+    "file_session": 0,
+    "file_count": 0,
+    "file_acked": false,
+    "file_crc": 0,
+    "file_boot": 0,
+    "deletion_key_ready": true,
+    "pending": 0,
+    "awaiting_ack": 0,
+    "free_slots": 5,
+    "firmware": "D8_ANCHOR_STAGE6_P1_P2_FRESH_OPS_20261114",
+    "stage": 6,
+    "period_us": 200000,
+    "baud": 2000000,
+    "hw_ok": true,
+    "fault_latched": false,
+    "period_miss": 0,
+    "drained": true,
+    "start_ack_protocol": 1,
+    "start_ack_session": 0,
+    "failure": "",
+    "config_id": 264783985,
+    "role": "anchor"
+  },
+  "anchor_start_reply": "START_READY 3906031233 02F51CA1",
+  "anchor_start_ack_sent": true,
+  "tag_shutdown": {
+    "stopped": {
+      "event": "STOPPED",
+      "role": "tag",
+      "session": 3906031233,
+      "boot": 1363487674,
+      "stop_request": 1953647262,
+      "physical_rf_off_confirmed": false
+    },
+    "drained": {
+      "event": "DRAINED",
+      "role": "tag",
+      "boot": 1363487674,
+      "session": 3906031233,
+      "request": 1953647262,
+      "ok": true,
+      "rf_stopped": true,
+      "pending": 0,
+      "awaiting_ack": 0,
+      "failures": 0,
+      "reason": "OK"
+    },
+    "status_proof": {
+      "request": 2249947929,
+      "hello": {
+        "event": "HELLO",
+        "role": "tag",
+        "firmware": "D8_TAG_STAGE6_P1_P2_FRESH_20261114",
+        "mode": 8,
+        "wire": "RFB8",
+        "record_replay": 1,
+        "drain_protocol": 1,
+        "silent_baud": 1,
+        "clock_trace": 1,
+        "sync_mark_protocol": 2,
+        "session": 3906031233,
+        "hello_request": 2249947929,
+        "record_retransmissions": 0,
+        "hardware_profile": "esp32-dw1000-tag-ab-21-22-17-25-26-27",
+        "hw_ok": true,
+        "fault_latched": false,
+        "boot": 1363487674,
+        "config_id": 264783985,
+        "stage": 6,
+        "period_us": 200000,
+        "baud": 2000000,
+        "active": false,
+        "wifi_ota": false,
+        "cal_default_is_uncalibrated": true,
+        "drops": 0,
+        "sent": 32,
+        "period_miss": 0,
+        "writer_max_us": 127373,
+        "queue_pool": 9,
+        "queue_ack_queued": 32,
+        "queue_ack_retired": 32,
+        "queue_peak_awaiting_ack": 2
+      }
+    },
+    "baud_restore_proof": {
+      "request": 296916804,
+      "hello": {
+        "event": "HELLO",
+        "role": "tag",
+        "firmware": "D8_TAG_STAGE6_P1_P2_FRESH_20261114",
+        "mode": 8,
+        "wire": "RFB8",
+        "record_replay": 1,
+        "drain_protocol": 1,
+        "silent_baud": 1,
+        "clock_trace": 1,
+        "sync_mark_protocol": 2,
+        "session": 3906031233,
+        "hello_request": 296916804,
+        "record_retransmissions": 0,
+        "hardware_profile": "esp32-dw1000-tag-ab-21-22-17-25-26-27",
+        "hw_ok": true,
+        "fault_latched": false,
+        "boot": 1363487674,
+        "config_id": 989483104,
+        "stage": 6,
+        "period_us": 350000,
+        "baud": 921600,
+        "active": false,
+        "wifi_ota": false,
+        "cal_default_is_uncalibrated": true,
+        "drops": 0,
+        "sent": 32,
+        "period_miss": 0,
+        "writer_max_us": 127373,
+        "queue_pool": 9,
+        "queue_ack_queued": 32,
+        "queue_ack_retired": 32,
+        "queue_peak_awaiting_ack": 2
+      }
+    }
+  },
+  "tag_capture": {
+    "transport": {
+      "duplicate_records": 0,
+      "pending_fragment_bytes": 0,
+      "partial_fragment_record": false,
+      "fragment": {
+        "fragment_crc_errors": 152,
+        "discarded_bytes": 43488,
+        "fragment_records": 38,
+        "packed_records": 32,
+        "packed_bytes_saved": 229616,
+        "repaired_records": 32,
+        "repaired_data_fragments": 113,
+        "unrepairable_records": 0
+      },
+      "fec_repaired_sequences": [
+        12,
+        17,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "first_failed_sequences": [],
+      "gaps_repaired_after_nack_scheduled": [],
+      "replay_nacks_scheduled": 0,
+      "unresolved_sequences": [],
+      "pending_records": 0,
+      "durable_acks_sent": 32,
+      "durable_ack_retries_sent": 60,
+      "replay_nacks_sent": 0,
+      "host_pending_batches": 0,
+      "host_peak_batches": 3,
+      "host_buffer_limit_bytes": 1048576,
+      "host_pending_buffer_bytes": 0,
+      "host_peak_buffer_bytes": 80505,
+      "host_rejected_buffer_bytes": 0
+    },
+    "port": "/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0",
+    "records": 32,
+    "complete": 32,
+    "reader_error": null,
+    "writer_error": null,
+    "fault_events": 0,
+    "capture_overflow": false,
+    "storage_handoff": {
+      "host_pending_batches": 0,
+      "host_peak_batches": 3,
+      "host_buffer_limit_bytes": 1048576,
+      "host_pending_buffer_bytes": 0,
+      "host_peak_buffer_bytes": 80505,
+      "host_rejected_buffer_bytes": 0
+    },
+    "storage_io": {
+      "uart_write": {
+        "count": 8604,
+        "total_us": 27357.543999999903,
+        "max_us": 1111.025
+      },
+      "rfb8_write": {
+        "count": 156,
+        "total_us": 949.955,
+        "max_us": 75.425
+      },
+      "jsonl_write": {
+        "count": 59,
+        "total_us": 1620.7460000000003,
+        "max_us": 709.659
+      },
+      "rfb8_flush": {
+        "count": 16,
+        "total_us": 8177.543000000001,
+        "max_us": 661.012
+      },
+      "rfb8_fsync": {
+        "count": 16,
+        "total_us": 97677.041,
+        "max_us": 8311.041
+      },
+      "ack_send": {
+        "count": 32,
+        "total_us": 6752.926999999999,
+        "max_us": 331.867
+      },
+      "record_to_ack": {
+        "count": 32,
+        "total_us": 4053291.3369999994,
+        "max_us": 229420.846
+      },
+      "ack_retry": {
+        "count": 60,
+        "total_us": 28766.782,
+        "max_us": 1190.876
+      },
+      "final_flush": {
+        "count": 3,
+        "total_us": 2361.123,
+        "max_us": 1169.617
+      },
+      "final_fsync": {
+        "count": 3,
+        "total_us": 40636.727,
+        "max_us": 22290.629
+      }
+    },
+    "durable_ack_timeline": [
+      {
+        "txn": 0,
+        "sequence": 20,
+        "handoff_ns": 5401235531075,
+        "fsync_start_ns": 5401456228622,
+        "fsync_end_ns": 5401462127689,
+        "ack_write_end_ns": 5401462422315
+      },
+      {
+        "txn": 1,
+        "sequence": 21,
+        "handoff_ns": 5401432434506,
+        "fsync_start_ns": 5401456228622,
+        "fsync_end_ns": 5401462127689,
+        "ack_write_end_ns": 5401462661924
+      },
+      {
+        "txn": 2,
+        "sequence": 22,
+        "handoff_ns": 5401633000324,
+        "fsync_start_ns": 5401853529333,
+        "fsync_end_ns": 5401861897096,
+        "ack_write_end_ns": 5401862093871
+      },
+      {
+        "txn": 3,
+        "sequence": 23,
+        "handoff_ns": 5401832462985,
+        "fsync_start_ns": 5401853529333,
+        "fsync_end_ns": 5401861897096,
+        "ack_write_end_ns": 5401862254073
+      },
+      {
+        "txn": 4,
+        "sequence": 24,
+        "handoff_ns": 5402034384026,
+        "fsync_start_ns": 5402255246680,
+        "fsync_end_ns": 5402259866871,
+        "ack_write_end_ns": 5402260227034
+      },
+      {
+        "txn": 5,
+        "sequence": 25,
+        "handoff_ns": 5402234753566,
+        "fsync_start_ns": 5402255246680,
+        "fsync_end_ns": 5402259866871,
+        "ack_write_end_ns": 5402260523901
+      },
+      {
+        "txn": 6,
+        "sequence": 26,
+        "handoff_ns": 5402433912563,
+        "fsync_start_ns": 5402654819937,
+        "fsync_end_ns": 5402660686689,
+        "ack_write_end_ns": 5402661008723
+      },
+      {
+        "txn": 7,
+        "sequence": 27,
+        "handoff_ns": 5402634388360,
+        "fsync_start_ns": 5402654819937,
+        "fsync_end_ns": 5402660686689,
+        "ack_write_end_ns": 5402661321127
+      },
+      {
+        "txn": 8,
+        "sequence": 28,
+        "handoff_ns": 5402834562324,
+        "fsync_start_ns": 5403055286494,
+        "fsync_end_ns": 5403063494369,
+        "ack_write_end_ns": 5403063819403
+      },
+      {
+        "txn": 9,
+        "sequence": 29,
+        "handoff_ns": 5403034867991,
+        "fsync_start_ns": 5403055286494,
+        "fsync_end_ns": 5403063494369,
+        "ack_write_end_ns": 5403064172695
+      },
+      {
+        "txn": 10,
+        "sequence": 30,
+        "handoff_ns": 5403235418859,
+        "fsync_start_ns": 5403456370452,
+        "fsync_end_ns": 5403460947477,
+        "ack_write_end_ns": 5403461266437
+      },
+      {
+        "txn": 11,
+        "sequence": 31,
+        "handoff_ns": 5403435306456,
+        "fsync_start_ns": 5403456370452,
+        "fsync_end_ns": 5403460947477,
+        "ack_write_end_ns": 5403461606655
+      },
+      {
+        "txn": 12,
+        "sequence": 32,
+        "handoff_ns": 5403635433661,
+        "fsync_start_ns": 5403856371454,
+        "fsync_end_ns": 5403862283557,
+        "ack_write_end_ns": 5403862611850
+      },
+      {
+        "txn": 13,
+        "sequence": 33,
+        "handoff_ns": 5403834559540,
+        "fsync_start_ns": 5403856371454,
+        "fsync_end_ns": 5403862283557,
+        "ack_write_end_ns": 5403862916051
+      },
+      {
+        "txn": 14,
+        "sequence": 34,
+        "handoff_ns": 5404035038146,
+        "fsync_start_ns": 5404255786405,
+        "fsync_end_ns": 5404263865781,
+        "ack_write_end_ns": 5404264260351
+      },
+      {
+        "txn": 15,
+        "sequence": 35,
+        "handoff_ns": 5404234614114,
+        "fsync_start_ns": 5404255786405,
+        "fsync_end_ns": 5404263865781,
+        "ack_write_end_ns": 5404264594144
+      },
+      {
+        "txn": 16,
+        "sequence": 36,
+        "handoff_ns": 5404434788667,
+        "fsync_start_ns": 5404655545184,
+        "fsync_end_ns": 5404660141042,
+        "ack_write_end_ns": 5404660502094
+      },
+      {
+        "txn": 17,
+        "sequence": 37,
+        "handoff_ns": 5404635435160,
+        "fsync_start_ns": 5404655545184,
+        "fsync_end_ns": 5404660141042,
+        "ack_write_end_ns": 5404660844479
+      },
+      {
+        "txn": 18,
+        "sequence": 38,
+        "handoff_ns": 5404835503563,
+        "fsync_start_ns": 5405056369150,
+        "fsync_end_ns": 5405062011589,
+        "ack_write_end_ns": 5405062292901
+      },
+      {
+        "txn": 19,
+        "sequence": 39,
+        "handoff_ns": 5405032565369,
+        "fsync_start_ns": 5405056369150,
+        "fsync_end_ns": 5405062011589,
+        "ack_write_end_ns": 5405062525269
+      },
+      {
+        "txn": 20,
+        "sequence": 40,
+        "handoff_ns": 5405235467983,
+        "fsync_start_ns": 5405456311829,
+        "fsync_end_ns": 5405464584425,
+        "ack_write_end_ns": 5405464901811
+      },
+      {
+        "txn": 21,
+        "sequence": 41,
+        "handoff_ns": 5405433023894,
+        "fsync_start_ns": 5405456311829,
+        "fsync_end_ns": 5405464584425,
+        "ack_write_end_ns": 5405465201789
+      },
+      {
+        "txn": 22,
+        "sequence": 42,
+        "handoff_ns": 5405634208896,
+        "fsync_start_ns": 5405854999425,
+        "fsync_end_ns": 5405859554024,
+        "ack_write_end_ns": 5405859895279
+      },
+      {
+        "txn": 23,
+        "sequence": 43,
+        "handoff_ns": 5405833773783,
+        "fsync_start_ns": 5405854999425,
+        "fsync_end_ns": 5405859554024,
+        "ack_write_end_ns": 5405860271238
+      },
+      {
+        "txn": 24,
+        "sequence": 44,
+        "handoff_ns": 5406034543472,
+        "fsync_start_ns": 5406255187873,
+        "fsync_end_ns": 5406261206530,
+        "ack_write_end_ns": 5406261576489
+      },
+      {
+        "txn": 25,
+        "sequence": 45,
+        "handoff_ns": 5406233835603,
+        "fsync_start_ns": 5406255187873,
+        "fsync_end_ns": 5406261206530,
+        "ack_write_end_ns": 5406261961522
+      },
+      {
+        "txn": 26,
+        "sequence": 46,
+        "handoff_ns": 5406435293895,
+        "fsync_start_ns": 5406655789241,
+        "fsync_end_ns": 5406663780543,
+        "ack_write_end_ns": 5406664206576
+      },
+      {
+        "txn": 27,
+        "sequence": 47,
+        "handoff_ns": 5406631717926,
+        "fsync_start_ns": 5406655789241,
+        "fsync_end_ns": 5406663780543,
+        "ack_write_end_ns": 5406664533646
+      },
+      {
+        "txn": 28,
+        "sequence": 48,
+        "handoff_ns": 5406835448969,
+        "fsync_start_ns": 5407056374270,
+        "fsync_end_ns": 5407060834981,
+        "ack_write_end_ns": 5407061154015
+      },
+      {
+        "txn": 29,
+        "sequence": 49,
+        "handoff_ns": 5407035186554,
+        "fsync_start_ns": 5407056374270,
+        "fsync_end_ns": 5407060834981,
+        "ack_write_end_ns": 5407061488122
+      },
+      {
+        "txn": 30,
+        "sequence": 50,
+        "handoff_ns": 5407233795930,
+        "fsync_start_ns": 5407435550975,
+        "fsync_end_ns": 5407441231840,
+        "ack_write_end_ns": 5407441460356
+      },
+      {
+        "txn": 31,
+        "sequence": 51,
+        "handoff_ns": 5407433285555,
+        "fsync_start_ns": 5407435550975,
+        "fsync_end_ns": 5407441231840,
+        "ack_write_end_ns": 5407441651909
+      }
+    ],
+    "durable_commit_counts": {
+      "2": 16
+    },
+    "diagnostic_error": null,
+    "diagnostic_handoff": {
+      "pending_batches": 0,
+      "limit_bytes": 1048576,
+      "peak_bytes": 44512,
+      "rejected_bytes": 0
+    },
+    "decoder": {
+      "skipped_bytes": 934,
+      "crc_errors": 0,
+      "schema_errors": 0,
+      "sequence_gap_events": 0,
+      "trailing_bytes": 0
+    },
+    "capture_decoder": {
+      "skipped_bytes": 0,
+      "crc_errors": 0,
+      "schema_errors": 0,
+      "sequence_gap_events": 0,
+      "trailing_bytes": 0
+    },
+    "tag_boot_preamble_bytes": 934
+  },
+  "anchor_shutdown": {
+    "event": "OPS_STATUS",
+    "phase": "STORED",
+    "boot": 3222889075,
+    "session": 3906031233,
+    "records": 32,
+    "config": 264783985,
+    "wifi": true,
+    "file": true,
+    "file_session": 3906031233,
+    "file_count": 32,
+    "file_acked": false,
+    "file_crc": 3195182246,
+    "file_boot": 3222889075,
+    "deletion_key_ready": true,
+    "pending": 0,
+    "awaiting_ack": 0,
+    "free_slots": 5,
+    "firmware": "D8_ANCHOR_STAGE6_P1_P2_FRESH_OPS_20261114",
+    "stage": 6,
+    "period_us": 200000,
+    "baud": 2000000,
+    "hw_ok": true,
+    "fault_latched": false,
+    "period_miss": 0,
+    "drained": true,
+    "start_ack_protocol": 1,
+    "start_ack_session": 3906031233,
+    "failure": ""
+  },
+  "anchor_start_ack_confirmed": true,
+  "anchor_get_attempts": [
+    {
+      "attempt": 1,
+      "phase": "complete",
+      "requested_mss": 536,
+      "socket_timeout_s": 20,
+      "retry_wait_s": 0,
+      "socket_send_mss": 536,
+      "expected_bytes": 54432,
+      "received_bytes": 54432,
+      "validated_partial_count": 0,
+      "elapsed_ms": 733.734
+    }
+  ],
+  "paired_audit": {
+    "paired_records": 32,
+    "p1_common_grid": 32,
+    "p2_common_grid": 32,
+    "interval_count": 31,
+    "min_period_us": 199908.8141025641,
+    "max_period_us": 200000.625,
+    "absolute_accuracy_validated": false
+  },
+  "raw_sha256": {
+    "anchor_archive.bin": "08f56ab7ccbf8084add3001577690cc6f1c3d85fb899d8604a1fe0af7afe964b",
+    "tag.rfb8": "88d111bb1f5cb334da83a0f5082e58081cb1494cfc81711116b5ce26433b6922"
+  },
+  "archive": {
+    "archive_schema": "mode8.anchor.ops.v4",
+    "session": 3906031233,
+    "boot": 3222889075,
+    "config": 264783985,
+    "count": 32,
+    "crc32": 3195182246
+  },
+  "file_ack": "ACKFILE_OK",
+  "note": "Archive remains on anchor until separate explicit PURGE."
+}

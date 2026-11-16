@@ -1,0 +1,17 @@
+{
+  "phase": "during",
+  "boot": 1879532748,
+  "session": 2290440025,
+  "rf_session": 2290440025,
+  "requested_mono_ns": 108935737956498,
+  "starts": 34,
+  "last_trigger_txn": 66,
+  "ended_mono_ns": 108949508790977,
+  "outcomes": {
+    "ok": 34
+  },
+  "ok_by_radio": {
+    "0": 17,
+    "1": 17
+  }
+}

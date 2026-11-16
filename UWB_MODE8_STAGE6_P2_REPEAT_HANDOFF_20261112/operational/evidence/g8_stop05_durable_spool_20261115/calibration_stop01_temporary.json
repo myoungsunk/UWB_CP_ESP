@@ -1,0 +1,40 @@
+{
+  "schema": "dual8.calibration.v1",
+  "source": "STOP01 session 2529169908 paired P1 fit at operator-confirmed approximate 0.8 m. Temporary tag-only symmetric antenna delays for this static setup.",
+  "roles": {
+    "anchor": {
+      "hardware_profile": "esp32-dw1000-anchor-21-22-5",
+      "radios": [
+        {
+          "radio": 0,
+          "tx": 16436,
+          "rx": 16436,
+          "id": 0,
+          "sigma_m": null,
+          "quality": "temporary"
+        }
+      ]
+    },
+    "tag": {
+      "hardware_profile": "esp32-dw1000-tag-ab-21-22-17-25-26-27",
+      "radios": [
+        {
+          "radio": 0,
+          "tx": 16144,
+          "rx": 16144,
+          "id": 0,
+          "sigma_m": null,
+          "quality": "temporary"
+        },
+        {
+          "radio": 1,
+          "tx": 15729,
+          "rx": 15729,
+          "id": 0,
+          "sigma_m": null,
+          "quality": "temporary"
+        }
+      ]
+    }
+  }
+}

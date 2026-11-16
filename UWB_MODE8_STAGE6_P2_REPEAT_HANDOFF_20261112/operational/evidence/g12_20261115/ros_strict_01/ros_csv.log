@@ -1,0 +1,23 @@
+{
+  "schema": "mode8.ros2-capture.v1",
+  "status": "CAPTURED_UNSYNCHRONIZED",
+  "counts": {
+    "odom": 2367,
+    "imu": 2367
+  },
+  "files": {
+    "odom": {
+      "sha256": "ac6009145cea961e20bfdf59f3f4695abbc8d82599bc572b32360d4f6ccf4332",
+      "bytes": 292064,
+      "rows": 2367
+    },
+    "imu": {
+      "sha256": "75dcb0b2bb4bca7c6d0b66f7325a14368339fe02c0f81e2de531101413627ace",
+      "bytes": 302405,
+      "rows": 2367
+    }
+  },
+  "errors": [],
+  "rf_clock_synchronized": false,
+  "requires_external_sync_events": true
+}

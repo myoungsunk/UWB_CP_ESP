@@ -1,0 +1,11 @@
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1794672175.727000510] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1794672175.737845976] [rosbag2_storage]: Opened database 'ros_strict_01/rosbag/rosbag_0.db3' for READ_WRITE.
+[INFO] [1794672175.751493983] [rosbag2_recorder]: Listening for topics...
+[INFO] [1794672175.752086647] [rosbag2_recorder]: Recording...
+[INFO] [1794672175.762313190] [rosbag2_recorder]: Event publisher thread: Starting
+[INFO] [1794672176.193886747] [rosbag2_recorder]: Subscribed to topic '/imu'
+[INFO] [1794672176.204339826] [rosbag2_recorder]: Subscribed to topic '/odom'
+[INFO] [1794672176.204502288] [rosbag2_recorder]: All requested topics are subscribed. Stopping discovery...
+[INFO] [1794672299.207239180] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1794672299.211703987] [rosbag2_recorder]: Event publisher thread: Exiting
+[INFO] [1794672299.212040763] [rosbag2_recorder]: Recording stopped
