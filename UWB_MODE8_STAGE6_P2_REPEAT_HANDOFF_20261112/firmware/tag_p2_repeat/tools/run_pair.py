@@ -208,16 +208,18 @@ def recoverable_tag_clock_fault(receipt, shutdown):
     key, sample = radios[0]
     if not isinstance(sample, dict):
         return None
-    txn = sample.get("txn")
-    if (type(txn) is not int or not 0 <= txn < receipt["requested_count"]
-            or event.get("next_txn") != txn + 1
+    txn, next_txn = sample.get("txn"), event.get("next_txn")
+    if (type(txn) is not int or not -1 <= txn < receipt["requested_count"]
+            or type(next_txn) is not int or not 0 <= next_txn <= receipt["requested_count"]
+            or txn >= 0 and next_txn != txn + 1
             or (sample.get("reg"), sample.get("offset"), sample.get("bytes")) != (0x0F, -1, 5)):
         return None
     readings = (sample.get(key) for key in ("first", "reread", "reread_2mhz"))
     if any(type(value) is not int or not 0 <= value < (1 << 40) - 1
            or value & (CLKPLL_LL | RFPLL_LL) != CLKPLL_LL for value in readings):
         return None
-    return {"radio": "A" if key == "fault_a" else "B", "txn": txn, "register": sample}
+    return {"radio": "A" if key == "fault_a" else "B", "txn": txn,
+            "next_txn": next_txn, "register": sample}
 
 
 def reset_drained_tag(link, identity, session, event):
@@ -285,8 +287,9 @@ def capture_with_pll_recovery(args, profile):
             result["pass"] = len(segments) == 1
             result["completed_after_recovery"] = len(segments) > 1
         elif resumed:
-            # The failed slot and any later in-flight records remain in the original session.
-            remaining -= recovery["fault"]["txn"] + 1
+            # The cursor advances only for a tag transaction. A fault while listening for
+            # the next POLL can leave an unmatched anchor record in the failed session.
+            remaining -= recovery["fault"]["next_txn"]
             limit -= 1
         result["remaining_slots"] = remaining
         receipt = args.out / "pll_recovery_receipt.json"

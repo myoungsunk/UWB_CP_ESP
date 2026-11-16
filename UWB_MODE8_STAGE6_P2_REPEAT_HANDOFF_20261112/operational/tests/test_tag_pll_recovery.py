@@ -51,6 +51,18 @@ class TagPllRecoveryTests(unittest.TestCase):
         shutdown["tag"]["stopped"]["fault_a"]["txn"] -= 1
         self.assertIsNone(run_pair.recoverable_tag_clock_fault(receipt, shutdown))
 
+    def test_clock_loss_while_awaiting_next_poll_uses_firmware_cursor(self):
+        receipt, shutdown = g11_fault()
+        event = receipt["hardware_fault"]["event"]
+        event["next_txn"] = 20
+        event["fault_a"].update(txn=-1, at_us=8147637, first=0x02800F02,
+                                reread=0x02800F02, reread_2mhz=0x02800F02)
+        shutdown["tag"]["stopped"]["fault_a"] = deepcopy(event["fault_a"])
+        fault = run_pair.recoverable_tag_clock_fault(receipt, shutdown)
+        self.assertEqual((fault["txn"], fault["next_txn"]), (-1, 20))
+        event["next_txn"] = -1
+        self.assertIsNone(run_pair.recoverable_tag_clock_fault(receipt, shutdown))
+
     def test_reset_consumes_only_known_latch_and_requires_both_valid_devices(self):
         receipt, _ = g11_fault()
         event = receipt["hardware_fault"]["event"]
@@ -88,7 +100,7 @@ class TagPllRecoveryTests(unittest.TestCase):
         options = dict(stage=6, baud=2000000, rf_remeasure_limit=0, count=18001,
                        tag_pll_recovery_limit=1)
         failed = {"pass": False, "error": "tag: hardware integrity fault",
-                  "tag_pll_recovery": {"pass": True, "fault": {"txn": 1776}},
+                  "tag_pll_recovery": {"pass": True, "fault": {"txn": 1776, "next_txn": 1777}},
                   "shutdown": {"pass": True}, "file_sha256": {"tag.rfb8": "a", "anchor.rfb8": "b"}}
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "long"
